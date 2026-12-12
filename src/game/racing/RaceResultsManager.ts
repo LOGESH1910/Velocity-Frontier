@@ -6,7 +6,9 @@ const POSITION_XP = [620, 480, 380, 290, 230, 180, 140, 110];
 
 const DIFFICULTY_MULTIPLIER: Record<AIDifficulty, number> = {
   easy: 1.0,
+  easy_medium: 1.12,
   medium: 1.25,
+  medium_hard: 1.4,
   hard: 1.55,
 };
 

@@ -253,3 +253,113 @@ test('RacePhysicsWorld steps two adjacent Rapier vehicles without wheel-raycast 
   carB.dispose();
   shared.dispose();
 });
+
+test('RacePositionManager preserves starting grid P8 rank pre-start and VehiclePhysicsController holds neutral during countdown', async () => {
+  const mgr = new RacePositionManager();
+  const meta = Array.from({ length: 8 }, (_, idx) => ({
+    racerId: idx === 7 ? 'player' : `ai_${idx}`,
+    name: idx === 7 ? 'Player' : `Rival ${idx + 1}`,
+    number: `0${idx + 1}`,
+    isPlayer: idx === 7,
+    vehicleId: 'vortex_x' as const,
+    vehicleName: 'VORTEX X',
+    paintColor: '#00E5FF',
+    gridOrder: idx,
+  }));
+  mgr.reset(meta, 2, 4, 1000);
+
+  const checkpoints = [
+    { index: 0, position: { x: 0, y: 0, z: 0 }, radius: 14 },
+    { index: 1, position: { x: 100, y: 0, z: 0 }, radius: 14 },
+    { index: 2, position: { x: 100, y: 0, z: 100 }, radius: 14 },
+    { index: 3, position: { x: 0, y: 0, z: 100 }, radius: 14 },
+  ];
+
+  // All racers sit just behind start line (t ~ 0.96..0.99); before race start (raceStarted=false)
+  const inputs = meta.map((m, idx) => ({
+    ...m,
+    position3D: { x: 0, y: 0, z: 5 + idx * 5 },
+    splineT: 0.99 - idx * 0.004,
+    minimapXY: [0.5, 0.5] as [number, number],
+    speedKmh: 0,
+  }));
+
+  const snap = mgr.updateAll(1 / 60, 0, inputs, checkpoints, false);
+  assert.equal(snap.playerPosition, 8, 'Player must display P8 at grid countdown');
+  assert.equal(snap.standings[0].position, 1);
+  assert.equal(snap.standings[7].isPlayer, true);
+
+  // Physics neutral hold under countdown (brake=0, handbrake=true, throttle=0) must NOT reverse into gear R
+  const { road, walls } = buildStraightRoadAndWalls();
+  const shared = new RacePhysicsWorld();
+  await shared.init(road, walls);
+  const spec = getVehicleById('vortex_x');
+  const car = new VehiclePhysicsController(spec);
+  car.initInSharedWorld(shared, new THREE.Vector3(0, 0, 0), 0);
+
+  const holdInput = { throttle: 0, brake: 0, steer: 0, handbrake: true };
+  for (let i = 0; i < 40; i++) {
+    car.prepareFixedSubstep(shared.fixedDt, holdInput);
+    shared.stepSimulation();
+    car.finalizeFixedSubstep(shared.fixedDt, holdInput);
+  }
+  const st = car.getRuntimeState();
+  assert.notEqual(st.gear, 'R', 'Handbrake hold during countdown must never engage Reverse gear');
+  assert.ok(st.speedKmh < 0.8, `Countdown grid car must stay stationary (got ${st.speedKmh} km/h)`);
+
+  car.dispose();
+  shared.dispose();
+});
+
+test('5-tier progressive AI difficulties scale pace and payouts monotonically', async () => {
+  const { getDifficultyLineParams } = await import('../ai/AIRacingLine');
+  const tiers = ['easy', 'easy_medium', 'medium', 'medium_hard', 'hard'] as const;
+  for (let i = 1; i < tiers.length; i++) {
+    const prev = getDifficultyLineParams(tiers[i - 1]);
+    const curr = getDifficultyLineParams(tiers[i]);
+    assert.ok(curr.speedScale > prev.speedScale, `${tiers[i]} speedScale must exceed ${tiers[i - 1]}`);
+    assert.ok(curr.cornerSpeedScale > prev.cornerSpeedScale, `${tiers[i]} cornerSpeedScale must exceed ${tiers[i - 1]}`);
+  }
+
+  const resultsMgr = new RaceResultsManager();
+  const mk = (difficulty: (typeof tiers)[number]) =>
+    resultsMgr.buildSummary({
+      trackId: 'ocean_edge_sprint',
+      trackName: 'Ocean Edge Sprint',
+      vehicleName: 'VORTEX X',
+      totalLaps: 2,
+      totalLengthM: 1800,
+      raceTimeMs: 74200,
+      bestLapTimeMs: 36800,
+      topSpeedKmh: 310,
+      difficulty,
+      standings: [
+        {
+          racerId: 'player',
+          name: 'Apex Driver',
+          number: '01',
+          isPlayer: true,
+          vehicleId: 'vortex_x',
+          vehicleName: 'VORTEX X',
+          paintColor: '#131A26',
+          position: 1,
+          currentLap: 2,
+          totalLaps: 2,
+          nextCheckpointIndex: 0,
+          lapProgress: 1,
+          totalProgress: 2,
+          speedKmh: 250,
+          topSpeedKmh: 310,
+          gapMs: 0,
+          finished: true,
+          finishTimeMs: 74200,
+          bestLapTimeMs: 36800,
+        },
+      ],
+    });
+
+  for (let i = 1; i < tiers.length; i++) {
+    assert.ok(mk(tiers[i]).difficultyMultiplier > mk(tiers[i - 1]).difficultyMultiplier);
+  }
+});
+

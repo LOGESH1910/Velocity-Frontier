@@ -13,6 +13,10 @@ import {
   createVehicleTuning,
 } from './vehicleDynamics';
 import {
+  EffectiveSurfaceBehavior,
+  SURFACE_PROFILES,
+} from './SurfacePhysicsManager';
+import {
   RacePhysicsWorld,
   TRACK_COLLISION_GROUPS,
   VEHICLE_COLLISION_GROUPS,
@@ -49,6 +53,20 @@ export class VehiclePhysicsController {
   private wheelSpinAngle = 0;
   private lastSpeedMps = 0;
   private preStepHorizSpeed = 0;
+  private surfaceElapsed = 0;
+  private surfaceBehavior: EffectiveSurfaceBehavior = {
+    surface: 'dry_asphalt',
+    lateralGripMultiplier: SURFACE_PROFILES.dry_asphalt.lateralGripMultiplier,
+    accelTractionMultiplier: SURFACE_PROFILES.dry_asphalt.accelTractionMultiplier,
+    brakeMultiplier: SURFACE_PROFILES.dry_asphalt.brakeMultiplier,
+    steerResponseMultiplier: SURFACE_PROFILES.dry_asphalt.steerResponseMultiplier,
+    rollingDragExtra: SURFACE_PROFILES.dry_asphalt.rollingDragExtra,
+    driftThresholdScale: SURFACE_PROFILES.dry_asphalt.driftThresholdScale,
+    bumpAmplitudeM: SURFACE_PROFILES.dry_asphalt.bumpAmplitudeM,
+    bumpFrequencyHz: SURFACE_PROFILES.dry_asphalt.bumpFrequencyHz,
+    sprayColor: SURFACE_PROFILES.dry_asphalt.sprayColor,
+    particleKickupRate: SURFACE_PROFILES.dry_asphalt.particleKickupRate,
+  };
 
   // Scratch vectors (zero per-frame allocations)
   private readonly _fwd = new THREE.Vector3();
@@ -80,11 +98,21 @@ export class VehiclePhysicsController {
     collisionImpulse: 0,
     position: [0, 0, 0],
     headingRad: 0,
+    surfaceType: 'dry_asphalt',
   };
 
   constructor(spec: VehicleSpec) {
     this.spec = spec;
     this.tuning = createVehicleTuning(spec);
+  }
+
+  setSurfaceBehavior(behavior: EffectiveSurfaceBehavior): void {
+    this.surfaceBehavior = behavior;
+    this.runtime.surfaceType = behavior.surface;
+  }
+
+  getSurfaceBehavior(): EffectiveSurfaceBehavior {
+    return this.surfaceBehavior;
   }
 
   async init(
@@ -226,7 +254,7 @@ export class VehiclePhysicsController {
 
     const effectiveInput: DrivingInputState = canDrive
       ? input
-      : { throttle: 0, brake: 1, steer: 0, handbrake: true };
+      : { throttle: 0, brake: 0, steer: 0, handbrake: true };
 
     this.accumulator = Math.min(0.16, this.accumulator + dt);
     let maxImpulse = 0;
@@ -322,11 +350,14 @@ export class VehiclePhysicsController {
     }
 
     const isGrounded = grounded >= 2;
-    const targetSteer = computeSpeedSensitiveSteer(input.steer, forwardSpeed, this.tuning);
+    const surf = this.surfaceBehavior;
+    this.surfaceElapsed += dt;
+    const rawTargetSteer = computeSpeedSensitiveSteer(input.steer, forwardSpeed, this.tuning);
+    const targetSteer = rawTargetSteer * surf.steerResponseMultiplier;
     this.smoothedSteer = THREE.MathUtils.lerp(this.smoothedSteer, targetSteer, 1 - Math.exp(-14 * dt));
 
     const maxSpeedMps = this.tuning.maxSpeedKmh / 3.6;
-    const isReversing = input.brake > 0.1 && forwardSpeed < 1.2;
+    const isReversing = !input.handbrake && input.brake > 0.1 && forwardSpeed < 1.2;
 
     let accelX = 0;
     let accelY = 0;
@@ -334,35 +365,56 @@ export class VehiclePhysicsController {
 
     if (isGrounded) {
       let driveAccel = 0;
-      if (input.throttle > 0.02 && forwardSpeed < maxSpeedMps) {
+      if (input.handbrake && input.throttle <= 0.02 && Math.abs(forwardSpeed) <= 1.5) {
+        driveAccel = -forwardSpeed * 14.0;
+      } else if (input.throttle > 0.02 && forwardSpeed < maxSpeedMps) {
         const speedNorm = Math.max(0, forwardSpeed / maxSpeedMps);
         const torqueCurve = 1.05 - 0.55 * speedNorm * speedNorm;
-        driveAccel = (this.tuning.peakAccelForce / this.tuning.massKg) * input.throttle * torqueCurve;
-      } else if (input.brake > 0.02) {
+        driveAccel =
+          (this.tuning.peakAccelForce / this.tuning.massKg) *
+          input.throttle *
+          torqueCurve *
+          surf.accelTractionMultiplier;
+      } else if (input.brake > 0.02 && !input.handbrake) {
         if (forwardSpeed > 1.2) {
-          driveAccel = -(this.tuning.brakeForce / this.tuning.massKg) * input.brake;
+          driveAccel =
+            -(this.tuning.brakeForce / this.tuning.massKg) *
+            input.brake *
+            surf.brakeMultiplier;
         } else if (forwardSpeed > -24) {
-          driveAccel = -(this.tuning.reverseForce / this.tuning.massKg) * input.brake;
+          driveAccel =
+            -(this.tuning.reverseForce / this.tuning.massKg) *
+            input.brake *
+            surf.accelTractionMultiplier;
         }
       } else {
-        driveAccel = -forwardSpeed * 0.28;
+        driveAccel = -forwardSpeed * (0.28 + surf.rollingDragExtra * 0.45);
       }
 
       if (input.handbrake && Math.abs(forwardSpeed) > 1.0) {
-        driveAccel -= Math.sign(forwardSpeed) * 9.5;
+        driveAccel -= Math.sign(forwardSpeed) * 9.5 * surf.brakeMultiplier;
       }
 
       const aeroDrag = 0.0022 * forwardSpeed * Math.abs(forwardSpeed);
-      driveAccel -= aeroDrag;
+      const looseSurfaceDrag = surf.rollingDragExtra * Math.abs(forwardSpeed) * 0.12 * Math.sign(forwardSpeed);
+      driveAccel -= aeroDrag + looseSurfaceDrag;
 
+      const driftLateralThresh = 5.2 * surf.driftThresholdScale;
       const drifting =
         (input.handbrake && speedKmh > 32) ||
-        (Math.abs(lateralSpeed) > 5.2 && speedKmh > 48);
-      const grip = drifting ? this.tuning.driftLateralGrip : this.tuning.lateralGrip;
+        (Math.abs(lateralSpeed) > driftLateralThresh && speedKmh > 46);
+      const baseGrip = drifting ? this.tuning.driftLateralGrip : this.tuning.lateralGrip;
+      const grip = baseGrip * surf.lateralGripMultiplier;
       const latCorrection = -lateralSpeed * grip;
 
+      const bumpOsc =
+        surf.bumpAmplitudeM > 0 && speedMps > 2
+          ? Math.sin(this.surfaceElapsed * surf.bumpFrequencyHz * Math.min(2.2, speedMps / 20)) *
+            surf.bumpAmplitudeM *
+            Math.min(1, speedMps / 25)
+          : 0;
       const avgGroundY = groundYSum / grounded;
-      const targetCenterY = avgGroundY + rideHeight;
+      const targetCenterY = avgGroundY + rideHeight + bumpOsc;
       const springAccelY = 11.5 + (targetCenterY - t.y) * 145 - lv.y * 16;
 
       accelX = this._fwd.x * driveAccel + this._right.x * latCorrection;
@@ -372,7 +424,9 @@ export class VehiclePhysicsController {
       const turnDir = forwardSpeed >= -0.4 ? 1 : -1;
       const speedAuthority = Math.min(1, Math.abs(forwardSpeed) / 7.5);
       const driftYawBoost = input.handbrake && speedKmh > 30 ? 1.38 : 1.0;
-      const targetYawRate = this.smoothedSteer * 3.15 * speedAuthority * turnDir * driftYawBoost;
+      const surfaceYawDamp = 0.78 + 0.22 * surf.steerResponseMultiplier;
+      const targetYawRate =
+        this.smoothedSteer * 3.15 * speedAuthority * turnDir * driftYawBoost * surfaceYawDamp;
 
       const roadPitchAngle =
         frontHits > 0 && rearHits > 0
@@ -482,7 +536,7 @@ export class VehiclePhysicsController {
     this.visualPitch = THREE.MathUtils.lerp(this.visualPitch, targetPitch, 1 - Math.exp(-10 * dt));
     this.visualRoll = THREE.MathUtils.lerp(this.visualRoll, targetRoll, 1 - Math.exp(-10 * dt));
 
-    const isReversing = input.brake > 0.1 && forwardSpeed < 1.2;
+    const isReversing = !input.handbrake && input.brake > 0.1 && forwardSpeed < 1.2;
     const { gear, rpm } = computeGearAndRpm(
       forwardSpeed,
       input.throttle,

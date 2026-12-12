@@ -50,11 +50,23 @@ const DIFFICULTY_LINE_MAP: Record<AIDifficulty, DifficultyLineParams> = {
     brakeDecelMps2: 14.5,
     linePrecision: 0.68,
   },
+  easy_medium: {
+    speedScale: 0.84,
+    cornerSpeedScale: 0.82,
+    brakeDecelMps2: 16.0,
+    linePrecision: 0.77,
+  },
   medium: {
     speedScale: 0.90,
     cornerSpeedScale: 0.89,
     brakeDecelMps2: 17.5,
     linePrecision: 0.86,
+  },
+  medium_hard: {
+    speedScale: 0.945,
+    cornerSpeedScale: 0.945,
+    brakeDecelMps2: 19.3,
+    linePrecision: 0.92,
   },
   hard: {
     speedScale: 0.985,
@@ -65,7 +77,7 @@ const DIFFICULTY_LINE_MAP: Record<AIDifficulty, DifficultyLineParams> = {
 };
 
 export function getDifficultyLineParams(difficulty: AIDifficulty): DifficultyLineParams {
-  return DIFFICULTY_LINE_MAP[difficulty];
+  return DIFFICULTY_LINE_MAP[difficulty] ?? DIFFICULTY_LINE_MAP.medium;
 }
 
 export class AIRacingLine {
@@ -243,12 +255,17 @@ export class AIRacingLine {
     currentSpeedMps: number,
     difficulty: AIDifficulty,
     vehicleMaxSpeedMps: number,
+    surfaceHint?: { gripMultiplier: number; brakeMultiplier: number },
   ): CornerLookaheadAnalysis {
     const diff = getDifficultyLineParams(difficulty);
+    const gripScale = surfaceHint ? Math.sqrt(Math.max(0.35, Math.min(1.05, surfaceHint.gripMultiplier))) : 1.0;
+    const brakeScale = surfaceHint ? Math.max(0.45, Math.min(1.05, surfaceHint.brakeMultiplier)) : 1.0;
+    const effectiveBrakeDecel = diff.brakeDecelMps2 * brakeScale;
+
     // Look ahead proportionally to speed squared / braking capability
     const brakeScanDistM = Math.max(
       28,
-      Math.min(185, (currentSpeedMps * currentSpeedMps) / (2 * diff.brakeDecelMps2) + 22),
+      Math.min(220, (currentSpeedMps * currentSpeedMps) / (2 * effectiveBrakeDecel) + 24),
     );
     const stepsAhead = Math.max(5, Math.ceil(brakeScanDistM / this.stepLengthM));
 
@@ -263,7 +280,7 @@ export class AIRacingLine {
       const distM = s * this.stepLengthM;
       const allowedCornerSpeed = Math.min(
         vehicleMaxSpeedMps * diff.speedScale,
-        node.baseTargetSpeedMps * diff.cornerSpeedScale,
+        node.baseTargetSpeedMps * diff.cornerSpeedScale * gripScale,
       );
 
       if (node.curvature > maxCurv) {
@@ -279,7 +296,7 @@ export class AIRacingLine {
       if (currentSpeedMps > allowedCornerSpeed + 2.2) {
         const reqDist =
           (currentSpeedMps * currentSpeedMps - allowedCornerSpeed * allowedCornerSpeed) /
-          (2 * diff.brakeDecelMps2);
+          (2 * effectiveBrakeDecel);
         if (reqDist + 6.5 >= distM) {
           shouldBrake = true;
         }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Award, ListOrdered, RotateCcw, Trophy, Wrench } from 'lucide-react';
 import { RaceResultSummary } from '../../game/core/types';
+import { getWorldForTrackId, WORLD_CATALOG } from '../../game/tracks/worldCatalog';
 
 interface PodiumScreenProps {
   result: RaceResultSummary;
@@ -27,6 +28,10 @@ export const PodiumScreen: React.FC<PodiumScreenProps> = ({
   const top3 = result.standings.slice(0, 3);
   // Display visually as 2nd (left) · 1st (center) · 3rd (right)
   const ordered = [top3[1], top3[0], top3[2]].filter(Boolean);
+  const worldName = result.trackId
+    ? getWorldForTrackId(result.trackId).name
+    : (WORLD_CATALOG.find((w) => w.tracks.some((t) => t.name === result.trackName))?.name ??
+      'Azure Coast');
 
   return (
     <div
@@ -39,7 +44,7 @@ export const PodiumScreen: React.FC<PodiumScreenProps> = ({
           <Trophy className="w-7 h-7 text-[#F5B942] shrink-0" />
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#00E5FF]">
-              Azure Coast Podium Ceremony · {result.trackName}
+              {worldName} Podium Ceremony · {result.trackName}
             </div>
             <h2 className="font-display text-xl sm:text-2xl font-extrabold uppercase text-[#F4F6FA]">
               Finished P{result.finalPosition} of {result.totalRacers}

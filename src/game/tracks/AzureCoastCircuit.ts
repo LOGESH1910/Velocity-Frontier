@@ -5,6 +5,7 @@ import { createOceanMaterial } from '../materials/OceanMaterial';
 import { createRoadMaterial } from '../materials/RoadMaterial';
 import { TrimeshInput } from '../physics/VehiclePhysicsController';
 import { getWeatherAtmosphereParams, WeatherAtmosphereParams } from '../rendering/GraphicsQualityManager';
+import { createAzureCoastCurve } from './trackGeometry';
 
 export interface CircuitCheckpoint {
   index: number;
@@ -56,25 +57,7 @@ export function buildAzureCoastCircuit(
 
   let activeWeather: WeatherAtmosphereParams = getWeatherAtmosphereParams('clear_sunset');
 
-  const stretch =
-    trackId === 'sunset_cliff_challenge' ? 1.12 : trackId === 'palmstorm_circuit' ? 1.05 : 1.0;
-  const controlPoints = [
-    new THREE.Vector3(0, 1.0, 0),
-    new THREE.Vector3(0, 1.0, -140 * stretch),
-    new THREE.Vector3(48 * stretch, 3.2, -245 * stretch),
-    new THREE.Vector3(145 * stretch, 7.8, -280 * stretch),
-    new THREE.Vector3(245 * stretch, 12.6, -220 * stretch),
-    new THREE.Vector3(270 * stretch, 14.5, -105 * stretch),
-    new THREE.Vector3(195 * stretch, 11.0, -25 * stretch),
-    new THREE.Vector3(228 * stretch, 7.5, 78 * stretch),
-    new THREE.Vector3(172 * stretch, 3.8, 178 * stretch),
-    new THREE.Vector3(65 * stretch, 2.2, 225 * stretch),
-    new THREE.Vector3(-32 * stretch, 1.5, 165 * stretch),
-    new THREE.Vector3(-4 * stretch, 1.0, 78 * stretch),
-    new THREE.Vector3(0, 1.0, 32 * stretch),
-  ];
-
-  const curve = new THREE.CatmullRomCurve3(controlPoints, true, 'catmullrom', 0.45);
+  const curve = createAzureCoastCurve(trackId);
   const sampleCount = 340;
   const halfWidth = 8.0;
 
@@ -468,7 +451,7 @@ export function buildAzureCoastCircuit(
           trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 16).rotateX(Math.PI / 2)),
           podMat,
         );
-        podMesh.position.set(-2.7 + pod * 1.8, 5.72, 0.44);
+        podMesh.position.set(-2.7 + pod * 1.8, 5.72, -0.48);
         archGroup.add(podMesh);
       }
 
@@ -607,10 +590,21 @@ export function buildAzureCoastCircuit(
     const pt = centerSamples[i];
     const right = rightSamples[i];
     const side = i % 44 === 10 ? 1 : -1;
-    const treePos = pt.clone().addScaledVector(right, side * (halfWidth + 3.8));
+    const treePos = pt.clone().addScaledVector(right, side * (halfWidth + 2.75));
+    const groundY = treePos.y - 0.35;
+    const seaBedY = -9.5;
+    const pillarHeight = Math.max(2.0, groundY - seaBedY);
+
+    const cliffPlanter = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(1.15, 2.15, pillarHeight, 7)),
+      concreteMat,
+    );
+    cliffPlanter.position.set(treePos.x, seaBedY + pillarHeight * 0.5, treePos.z);
+    cliffPlanter.receiveShadow = true;
+    detailGroup.add(cliffPlanter);
 
     const palm = new THREE.Group();
-    palm.position.set(treePos.x, treePos.y - 0.5, treePos.z);
+    palm.position.set(treePos.x, groundY - 0.15, treePos.z);
 
     const trunk = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.14, 0.24, 6.2, 7)),

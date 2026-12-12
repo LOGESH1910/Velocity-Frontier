@@ -4,6 +4,7 @@ import { WebGLCanvas } from '../components/WebGLCanvas';
 import { GameManager, GameSnapshot } from '../game/core/GameManager';
 import { WeatherPresetId } from '../game/core/types';
 import { WEATHER_CATALOG } from '../game/rendering/GraphicsQualityManager';
+import { getWorldById } from '../game/tracks/worldCatalog';
 import { RaceHud } from '../ui/hud/RaceHud';
 import { MainMenu } from '../ui/menus/MainMenu';
 import { CareerProfileScreen } from '../ui/screens/CareerProfileScreen';
@@ -68,6 +69,7 @@ export function App() {
         <RaceHud
           telemetry={hudData.telemetry}
           result={hudData.result}
+          worldName={getWorldById(profile.selectedWorld).name}
           postRaceView={snap.postRaceView}
           weatherPreset={settings.weatherPreset}
           isPaused={gameState === 'paused'}

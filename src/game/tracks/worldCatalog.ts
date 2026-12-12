@@ -1,4 +1,56 @@
-import { GameModeId, WorldDefinition, WorldId } from '../core/types';
+import { GameModeId, TrackDefinition, WeatherPresetId, WorldDefinition, WorldId } from '../core/types';
+
+export interface WorldPresentationMeta {
+  difficultyLabel: string;
+  availableWeather: WeatherPresetId[];
+  unlockRequirement: string;
+  imageUrl?: string;
+  defaultLaps: number;
+  surfaceSummary: string;
+}
+
+export const WORLD_PRESENTATION: Record<WorldId, WorldPresentationMeta> = {
+  azure_coast: {
+    difficultyLabel: 'Beginner – Apex',
+    availableWeather: ['clear_sunset', 'golden_hour', 'cloudy', 'light_rain', 'heavy_rain', 'night'],
+    unlockRequirement: 'Open Access · World Tour Stage 01',
+    imageUrl: '/src/assets/images/event_coastal_rookie_1796982016726.jpg',
+    defaultLaps: 2,
+    surfaceSummary: 'Coastal Tarmac & Gravel Shoulders',
+  },
+  dustline_desert: {
+    difficultyLabel: 'Intermediate – Apex',
+    availableWeather: ['clear_sunset', 'golden_hour', 'cloudy', 'light_rain', 'heavy_rain', 'night'],
+    unlockRequirement: 'World Tour Stage 02 · Red Rock & Dune Circuits',
+    imageUrl: '/src/assets/images/world_dustline_desert_1796986220289.jpg',
+    defaultLaps: 2,
+    surfaceSummary: 'Highway Asphalt, Desert Sand & Canyon Gravel',
+  },
+  apex_alpine: {
+    difficultyLabel: 'Pro – Apex',
+    availableWeather: ['clear_sunset', 'golden_hour', 'cloudy', 'light_rain', 'heavy_rain', 'night'],
+    unlockRequirement: 'World Tour Stage 03 · High-Altitude Peaks',
+    imageUrl: '/src/assets/images/world_apex_alpine_1796986220955.jpg',
+    defaultLaps: 2,
+    surfaceSummary: 'Alpine Tarmac, Packed Snow & Glacial Ice',
+  },
+  neon_metropolis: {
+    difficultyLabel: 'Intermediate – Apex',
+    availableWeather: ['clear_sunset', 'golden_hour', 'cloudy', 'light_rain', 'heavy_rain', 'night'],
+    unlockRequirement: 'World Tour Stage 04 · Cyber Skyline Express',
+    imageUrl: '/src/assets/images/world_neon_metropolis_1796986220107.jpg',
+    defaultLaps: 2,
+    surfaceSummary: 'Mirror-Wet Urban Asphalt & Neon Tunnels',
+  },
+  wildshadow_forest: {
+    difficultyLabel: 'Pro – Apex',
+    availableWeather: ['clear_sunset', 'golden_hour', 'cloudy', 'light_rain', 'heavy_rain', 'night'],
+    unlockRequirement: 'World Tour Finale · Waterfall & Timber Trails',
+    imageUrl: '/src/assets/images/world_wildshadow_forest_1796986221963.jpg',
+    defaultLaps: 2,
+    surfaceSummary: 'Forest Asphalt, Loose Gravel & Mud Crossings',
+  },
+};
 
 export const WORLD_CATALOG: WorldDefinition[] = [
   {
@@ -9,86 +61,72 @@ export const WORLD_CATALOG: WorldDefinition[] = [
     atmosphere: 'Turquoise ocean swells, limestone cliffs, palm canopy & golden sunset horizons',
     palette: ['#0FB8B3', '#F5B942', '#082032'],
     unlockedInPhase: 3,
+    playable: true,
     tracks: [
-      { id: 'ocean_edge_sprint', name: 'Ocean Edge Sprint', lengthKm: 4.8, difficulty: 'Beginner' },
-      { id: 'coral_ridge_run', name: 'Coral Ridge Run', lengthKm: 5.4, difficulty: 'Intermediate' },
-      { id: 'palmstorm_circuit', name: 'Palmstorm Circuit', lengthKm: 6.1, difficulty: 'Pro' },
-      { id: 'sunset_cliff_challenge', name: 'Sunset Cliff Challenge', lengthKm: 7.2, difficulty: 'Apex' },
+      { id: 'ocean_edge_sprint', name: 'Ocean Edge Sprint', lengthKm: 4.8, difficulty: 'Beginner', surfaceType: 'dry_asphalt', shoulderSurface: 'gravel', defaultLaps: 2, playable: true },
+      { id: 'coral_ridge_run', name: 'Coral Ridge Run', lengthKm: 5.4, difficulty: 'Intermediate', surfaceType: 'dry_asphalt', shoulderSurface: 'gravel', defaultLaps: 2, playable: true },
+      { id: 'palmstorm_circuit', name: 'Palmstorm Circuit', lengthKm: 6.1, difficulty: 'Pro', surfaceType: 'dry_asphalt', shoulderSurface: 'gravel', defaultLaps: 2, playable: true },
+      { id: 'sunset_cliff_challenge', name: 'Sunset Cliff Challenge', lengthKm: 7.2, difficulty: 'Apex', surfaceType: 'dry_asphalt', shoulderSurface: 'gravel', defaultLaps: 2, playable: true },
     ],
   },
   {
-    id: 'neon_kirisame',
+    id: 'dustline_desert',
     index: '02',
-    name: 'Neon Kirisame',
-    subtitle: 'Mountain Pass & Rainy Metropolis',
-    atmosphere: 'Reflective rainy asphalt, cherry blossoms, mountain tunnels & neon skyline',
-    palette: ['#9D4EDD', '#00E5FF', '#121721'],
-    unlockedInPhase: 7,
+    name: 'Dustline Desert',
+    subtitle: 'Sandstone Canyons & Solar Dunes',
+    atmosphere: 'Towering red sandstone buttes, rolling ochre dunes, wind-blown silt & sunset highway straights',
+    palette: ['#FF6A2B', '#F5B942', '#26140D'],
+    unlockedInPhase: 4,
+    playable: true,
     tracks: [
-      { id: 'sakura_driftway', name: 'Sakura Driftway', lengthKm: 5.1, difficulty: 'Beginner' },
-      { id: 'neon_skyline_run', name: 'Neon Skyline Run', lengthKm: 6.4, difficulty: 'Intermediate' },
-      { id: 'misty_mountain_pass', name: 'Misty Mountain Pass', lengthKm: 7.0, difficulty: 'Pro' },
-      { id: 'midnight_tunnel_circuit', name: 'Midnight Tunnel Circuit', lengthKm: 6.8, difficulty: 'Apex' },
+      { id: 'dune_velocity', name: 'Dune Velocity', lengthKm: 5.9, difficulty: 'Beginner', surfaceType: 'dry_asphalt', shoulderSurface: 'sand', defaultLaps: 2, playable: true },
+      { id: 'red_canyon_run', name: 'Red Canyon Run', lengthKm: 6.4, difficulty: 'Intermediate', surfaceType: 'gravel', shoulderSurface: 'sand', defaultLaps: 2, playable: true },
+      { id: 'desert_storm_gp', name: 'Desert Storm GP', lengthKm: 7.6, difficulty: 'Apex', surfaceType: 'sand', shoulderSurface: 'sand', defaultLaps: 2, playable: true },
     ],
   },
   {
-    id: 'solar_dunes',
+    id: 'apex_alpine',
     index: '03',
-    name: 'Solar Dunes',
-    subtitle: 'Futuristic Desert Frontier',
-    atmosphere: 'Towering golden dunes, elevated solar highways, canyon jumps & heat shimmer',
-    palette: ['#F5B942', '#FF6A2B', '#23160E'],
-    unlockedInPhase: 7,
+    name: 'Apex Alpine',
+    subtitle: 'Glacial Peaks & Stone Viaducts',
+    atmosphere: 'Jagged snow-capped peaks, dense alpine pine ridges, frozen lakes & high-altitude stone tunnels',
+    palette: ['#00E5FF', '#DCEEFF', '#0A1929'],
+    unlockedInPhase: 4,
+    playable: true,
     tracks: [
-      { id: 'sunfire_rally', name: 'Sunfire Rally', lengthKm: 5.8, difficulty: 'Beginner' },
-      { id: 'dune_breaker', name: 'Dune Breaker', lengthKm: 6.2, difficulty: 'Intermediate' },
-      { id: 'mirage_highway', name: 'Mirage Highway', lengthKm: 7.5, difficulty: 'Pro' },
-      { id: 'solar_canyon_sprint', name: 'Solar Canyon Sprint', lengthKm: 6.9, difficulty: 'Apex' },
+      { id: 'summit_pass', name: 'Summit Pass', lengthKm: 5.7, difficulty: 'Intermediate', surfaceType: 'wet_asphalt', shoulderSurface: 'snow', defaultLaps: 2, playable: true },
+      { id: 'eagle_ridge', name: 'Eagle Ridge', lengthKm: 6.8, difficulty: 'Pro', surfaceType: 'snow', shoulderSurface: 'ice', defaultLaps: 2, playable: true },
+      { id: 'glacier_run', name: 'Glacier Run', lengthKm: 7.9, difficulty: 'Apex', surfaceType: 'ice', shoulderSurface: 'ice', defaultLaps: 2, playable: true },
     ],
   },
   {
-    id: 'aurora_peak',
+    id: 'neon_metropolis',
     index: '04',
-    name: 'Aurora Peak',
-    subtitle: 'Alpine Glacier & Ice Tunnels',
-    atmosphere: 'Frozen lakes, snow bridges, alpine pine ridges & emerald-violet aurora skies',
-    palette: ['#00E5FF', '#10B981', '#0B1626'],
-    unlockedInPhase: 7,
+    name: 'Neon Velocity Metropolis',
+    subtitle: 'Futuristic Skyline & Elevated Highways',
+    atmosphere: 'Towering glass skyscrapers, glowing holographic arches, multi-tier bridges & rain-slick streets',
+    palette: ['#00E5FF', '#A855F7', '#090D18'],
+    unlockedInPhase: 4,
+    playable: true,
     tracks: [
-      { id: 'frostline_rush', name: 'Frostline Rush', lengthKm: 5.5, difficulty: 'Beginner' },
-      { id: 'glacier_loop', name: 'Glacier Loop', lengthKm: 6.3, difficulty: 'Intermediate' },
-      { id: 'alpine_thunder', name: 'Alpine Thunder', lengthKm: 7.1, difficulty: 'Pro' },
-      { id: 'aurora_ridge', name: 'Aurora Ridge', lengthKm: 7.8, difficulty: 'Apex' },
+      { id: 'skyline_rush', name: 'Skyline Rush', lengthKm: 5.5, difficulty: 'Intermediate', surfaceType: 'wet_asphalt', shoulderSurface: 'dry_asphalt', defaultLaps: 2, playable: true },
+      { id: 'midnight_express', name: 'Midnight Express', lengthKm: 6.9, difficulty: 'Pro', surfaceType: 'wet_asphalt', shoulderSurface: 'dry_asphalt', defaultLaps: 2, playable: true },
+      { id: 'cyber_district_gp', name: 'Cyber District GP', lengthKm: 7.5, difficulty: 'Apex', surfaceType: 'wet_asphalt', shoulderSurface: 'dry_asphalt', defaultLaps: 2, playable: true },
     ],
   },
   {
-    id: 'verde_wild',
+    id: 'wildshadow_forest',
     index: '05',
-    name: 'Verde Wild',
-    subtitle: 'Tropical Rainforest & Ancient Ruins',
-    atmosphere: 'Emerald canopy, cascading waterfalls, timber bridges & tropical storm trails',
-    palette: ['#10B981', '#0FB8B3', '#0D1F17'],
-    unlockedInPhase: 7,
+    name: 'Wildshadow Forest',
+    subtitle: 'Old-Growth Canopy & Waterfall Trails',
+    atmosphere: 'Towering evergreen timber, mossy granite canyons, timber bridges & cascading waterfall mist',
+    palette: ['#10B981', '#0FB8B3', '#091A13'],
+    unlockedInPhase: 4,
+    playable: true,
     tracks: [
-      { id: 'wildriver_rally', name: 'Wildriver Rally', lengthKm: 5.3, difficulty: 'Beginner' },
-      { id: 'emerald_trail', name: 'Emerald Trail', lengthKm: 6.0, difficulty: 'Intermediate' },
-      { id: 'thunder_jungle', name: 'Thunder Jungle', lengthKm: 6.7, difficulty: 'Pro' },
-      { id: 'waterfall_run', name: 'Waterfall Run', lengthKm: 7.3, difficulty: 'Apex' },
-    ],
-  },
-  {
-    id: 'obsidian_rift',
-    index: '06',
-    name: 'Obsidian Rift',
-    subtitle: 'Volcanic Caldrons & Magma Ridges',
-    atmosphere: 'Black basalt arches, geothermal vents, rising embers & crimson horizon glow',
-    palette: ['#FF6A2B', '#F5B942', '#140B0B'],
-    unlockedInPhase: 7,
-    tracks: [
-      { id: 'ashen_velocity', name: 'Ashen Velocity', lengthKm: 5.9, difficulty: 'Intermediate' },
-      { id: 'rift_runner', name: 'Rift Runner', lengthKm: 6.5, difficulty: 'Pro' },
-      { id: 'magma_ridge', name: 'Magma Ridge', lengthKm: 7.4, difficulty: 'Pro' },
-      { id: 'obsidian_circuit', name: 'Obsidian Circuit', lengthKm: 8.2, difficulty: 'Apex' },
+      { id: 'forest_run', name: 'Forest Run', lengthKm: 5.4, difficulty: 'Intermediate', surfaceType: 'dry_asphalt', shoulderSurface: 'gravel', defaultLaps: 2, playable: true },
+      { id: 'emerald_valley', name: 'Emerald Valley', lengthKm: 6.3, difficulty: 'Pro', surfaceType: 'gravel', shoulderSurface: 'mud', defaultLaps: 2, playable: true },
+      { id: 'waterfall_circuit', name: 'Waterfall Circuit', lengthKm: 7.1, difficulty: 'Apex', surfaceType: 'mud', shoulderSurface: 'mud', defaultLaps: 2, playable: true },
     ],
   },
 ];
@@ -100,14 +138,28 @@ export interface GameModeInfo {
 }
 
 export const GAME_MODES: GameModeInfo[] = [
-  { id: 'career', name: 'Career Tour', description: 'Progress through regional series, unlock cars, and master events.' },
+  { id: 'career', name: 'Career Tour', description: 'Progress through regional championships, unlock cars, and master events.' },
   { id: 'quick_race', name: 'Quick Race', description: 'Single-event grid battle with customizable weather and rivals.' },
   { id: 'time_trial', name: 'Time Trial', description: 'Pure solo hot-lapping against sector splits and best times.' },
   { id: 'championship', name: 'Championship', description: 'Multi-race points tournament across destination circuits.' },
   { id: 'elimination', name: 'Elimination', description: 'Last car in each countdown interval drops out until one remains.' },
-  { id: 'free_drive', name: 'Free Drive', description: 'Explore the coastal roads and open vistas at your own pace.' },
+  { id: 'free_drive', name: 'Free Drive', description: 'Explore open highways, canyons, passes, and forest valleys at your own pace.' },
 ];
 
 export function getWorldById(id: WorldId): WorldDefinition {
   return WORLD_CATALOG.find((w) => w.id === id) ?? WORLD_CATALOG[0];
+}
+
+export function getWorldForTrackId(trackId: string): WorldDefinition {
+  return (
+    WORLD_CATALOG.find((w) => w.tracks.some((t) => t.id === trackId)) ?? WORLD_CATALOG[0]
+  );
+}
+
+export function getTrackById(trackId: string): TrackDefinition {
+  for (const w of WORLD_CATALOG) {
+    const found = w.tracks.find((t) => t.id === trackId);
+    if (found) return found;
+  }
+  return WORLD_CATALOG[0].tracks[0];
 }

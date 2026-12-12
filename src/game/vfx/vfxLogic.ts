@@ -18,6 +18,7 @@ export function computeVehicleVfxProfile(
   weather: Pick<WeatherAtmosphereParams, 'asphaltWetness' | 'rainIntensity'>,
   prevThrottle: number,
   densityScale: number,
+  surfaceKickupRate = 0,
 ): VehicleVfxProfile {
   const highRpm = Math.max(0, (state.rpm - 5800) / 3000);
   const throttleDownshiftPop = prevThrottle > 0.65 && state.throttle < 0.15 && state.rpm > 5200;
@@ -40,7 +41,8 @@ export function computeVehicleVfxProfile(
   const smokeEmissionRate = dryTireSlip * (1 - wetness * 0.72) * densityScale;
 
   const speedWetFactor = grounded && state.speedKmh > 42 ? Math.min(1, (state.speedKmh - 42) / 180) : 0;
-  const waterSprayRate = wetness * speedWetFactor * (0.45 + (state.isDrifting ? 0.55 : 0)) * densityScale;
+  const surfaceRate = Math.max(wetness, Math.max(0, Math.min(1, surfaceKickupRate)));
+  const waterSprayRate = surfaceRate * speedWetFactor * (0.45 + (state.isDrifting ? 0.55 : 0)) * densityScale;
 
   const brakeGlowTarget =
     state.brake > 0.25 && state.speedKmh > 45

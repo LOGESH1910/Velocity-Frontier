@@ -17,10 +17,12 @@ import { RaceResultSummary, RaceTelemetry, WeatherPresetId } from '../../game/co
 import { PodiumScreen } from '../screens/PodiumScreen';
 import { RaceResultsScreen } from '../screens/RaceResultsScreen';
 import { RacePositionHud } from './RacePositionHud';
+import { WORLD_CATALOG } from '../../game/tracks/worldCatalog';
 
 interface RaceHudProps {
   telemetry: RaceTelemetry;
   result: RaceResultSummary | null;
+  worldName?: string;
   postRaceView?: PostRaceViewMode;
   weatherPreset?: WeatherPresetId;
   isPaused: boolean;
@@ -45,6 +47,7 @@ function formatMs(ms: number | null): string {
 export const RaceHud: React.FC<RaceHudProps> = ({
   telemetry,
   result,
+  worldName,
   postRaceView = 'podium',
   weatherPreset = 'clear_sunset',
   isPaused,
@@ -94,6 +97,10 @@ export const RaceHud: React.FC<RaceHudProps> = ({
   const showWindshieldDroplets =
     (weatherPreset === 'light_rain' || weatherPreset === 'heavy_rain') &&
     (telemetry.cameraPreset === 'hood' || telemetry.cameraPreset === 'bumper');
+  const activeWorldName =
+    worldName ??
+    WORLD_CATALOG.find((w) => w.tracks.some((t) => t.name === telemetry.trackName))?.name ??
+    'Azure Coast';
 
   return (
     <div
@@ -136,10 +143,10 @@ export const RaceHud: React.FC<RaceHudProps> = ({
       {!result && (
         <div className="flex items-start justify-between gap-2 sm:gap-3">
           {/* Top-Left: Lap, Checkpoints, Timers, Track Progress */}
-          <div className="pointer-events-auto bg-[#080B10]/90 border border-white/14 px-2.5 py-2 sm:px-4 sm:py-3 rounded-sm min-w-[162px] sm:min-w-[260px]">
-            <div className="flex items-center justify-between gap-2 sm:gap-4 border-b border-white/10 pb-1.5 mb-1.5 sm:mb-2">
+          <div className="pointer-events-auto bg-[#080B10]/90 border border-white/14 px-2.5 py-2 sm:px-4 sm:py-3 rounded-sm min-w-[136px] max-w-[154px] sm:max-w-none sm:min-w-[260px]">
+            <div className="flex items-center justify-between gap-1.5 sm:gap-4 border-b border-white/10 pb-1.5 mb-1.5 sm:mb-2">
               <div className="min-w-0">
-                <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.2em] text-[#00E5FF] truncate">
+                <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.1em] sm:tracking-[0.2em] text-[#00E5FF] truncate">
                   {telemetry.trackName}
                 </div>
                 <div className="font-display text-sm sm:text-base font-bold uppercase text-[#F4F6FA] whitespace-nowrap">
@@ -186,16 +193,18 @@ export const RaceHud: React.FC<RaceHudProps> = ({
           </div>
 
           {/* Top-Right: Controls Row + Live Position & Minimap */}
-          <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-col items-end gap-2 shrink-0">
             <div className="pointer-events-auto flex items-center justify-end gap-1.5 sm:gap-2">
               <button
                 type="button"
                 data-testid="hud-camera-btn"
                 onClick={onCycleCamera}
-                className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-[#080B10]/90 border border-white/14 text-[#F4F6FA] hover:border-[#00E5FF] cursor-pointer rounded-sm whitespace-nowrap"
+                aria-label={`Camera: ${telemetry.cameraLabel}`}
+                title={`Camera: ${telemetry.cameraLabel}`}
+                className="inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-[#080B10]/90 border border-white/14 text-[#F4F6FA] hover:border-[#00E5FF] cursor-pointer rounded-sm whitespace-nowrap"
               >
                 <Camera className="w-3.5 h-3.5 text-[#00E5FF]" />
-                <span className="hidden xs:inline sm:inline">{telemetry.cameraLabel}</span>
+                <span className="hidden sm:inline">{telemetry.cameraLabel}</span>
                 <span className="hidden sm:inline font-mono-nums text-[#C8D1DE]/60">[C]</span>
               </button>
 
@@ -219,7 +228,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({
                 data-testid="hud-pause-btn"
                 onClick={onPause}
                 aria-label="Pause race"
-                className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-[#080B10]/90 border border-white/14 text-[#F4F6FA] hover:border-[#00E5FF] cursor-pointer rounded-sm whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-auto sm:px-3 sm:py-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider bg-[#080B10]/90 border border-white/14 text-[#F4F6FA] hover:border-[#00E5FF] cursor-pointer rounded-sm whitespace-nowrap"
               >
                 <Pause className="w-3.5 h-3.5 text-[#00E5FF]" />
                 <span className="hidden sm:inline">Pause</span>
@@ -242,7 +251,7 @@ export const RaceHud: React.FC<RaceHudProps> = ({
               {telemetry.countdownText}
             </div>
             <div className="text-[11px] uppercase tracking-[0.26em] text-[#C8D1DE] mt-1">
-              {telemetry.vehicleName} · Azure Coast
+              {telemetry.vehicleName} · {activeWorldName}
             </div>
           </div>
         </div>

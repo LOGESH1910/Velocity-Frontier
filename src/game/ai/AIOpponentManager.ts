@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { AssetManager } from '../../systems/assets/AssetManager';
-import { AIDifficulty, RacerStanding, VehicleRuntimeState } from '../core/types';
+import { AIDifficulty, RacerStanding, VehicleRuntimeState, VehicleSpec } from '../core/types';
 import { RacePhysicsWorld } from '../physics/RacePhysicsWorld';
+import { EffectiveSurfaceBehavior } from '../physics/SurfacePhysicsManager';
 import { GridSlotPose } from '../racing/RaceGrid';
 import { RacerProgressInput } from '../racing/RacePositionManager';
 import { AIDriver } from './AIDriver';
@@ -73,6 +74,11 @@ export class AIOpponentManager {
     racingLine: AIRacingLine,
     playerState: VehicleRuntimeState,
     playerProjection: { t: number; lateralOffset: number },
+    surfaceResolver?: (
+      t: number,
+      lateralOffset: number,
+      spec: VehicleSpec,
+    ) => { behavior: EffectiveSurfaceBehavior; aiHint: { gripMultiplier: number; brakeMultiplier: number } },
   ): void {
     // Update each AI's track projection first
     for (let i = 0; i < this.drivers.length; i++) {
@@ -97,12 +103,21 @@ export class AIOpponentManager {
     pObs.lateralOffset = playerProjection.lateralOffset;
 
     for (let i = 0; i < this.drivers.length; i++) {
-      this.drivers[i].evaluateDecision(
+      const drv = this.drivers[i];
+      const proj = drv.getProjection();
+      let aiHint: { gripMultiplier: number; brakeMultiplier: number } | undefined;
+      if (surfaceResolver) {
+        const resolved = surfaceResolver(proj.t, proj.lateralOffset, drv.spec);
+        drv.physics.setSurfaceBehavior(resolved.behavior);
+        aiHint = resolved.aiHint;
+      }
+      drv.evaluateDecision(
         dt,
         canDrive,
         difficulty,
         racingLine,
         this.nearbyPool,
+        aiHint,
       );
     }
   }

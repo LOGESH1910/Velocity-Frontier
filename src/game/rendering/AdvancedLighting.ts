@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GraphicsQualityProfile, WeatherPresetId } from '../core/types';
+import { GraphicsQualityProfile, WeatherPresetId, WorldId } from '../core/types';
 import { getWeatherAtmosphereParams, WeatherAtmosphereParams } from './GraphicsQualityManager';
 
 export interface AdvancedLightingOptions {
@@ -167,8 +167,9 @@ export class AdvancedLighting {
     weatherId: WeatherPresetId,
     profile: GraphicsQualityProfile,
     isSoftwareGl: boolean,
+    worldId: WorldId = 'azure_coast',
   ): void {
-    const params = getWeatherAtmosphereParams(weatherId);
+    const params = getWeatherAtmosphereParams(weatherId, worldId);
     this.activeParams = params;
 
     this.fog.color.set(params.fogColor);

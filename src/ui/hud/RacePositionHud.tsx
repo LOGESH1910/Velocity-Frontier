@@ -40,34 +40,34 @@ export const RacePositionHud: React.FC<RacePositionHudProps> = ({ telemetry }) =
       {/* Live Position Badge + Ahead/Behind Gaps */}
       <div
         data-testid="hud-position-card"
-        className="pointer-events-auto bg-[#080B10]/90 border border-white/14 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-sm flex items-center gap-3"
+        className="pointer-events-auto bg-[#080B10]/90 border border-white/14 px-2 py-1.5 sm:px-3.5 sm:py-2.5 rounded-sm flex items-center gap-2 sm:gap-3"
       >
-        <div className="flex items-baseline gap-0.5 pr-3 border-r border-white/10">
+        <div className="flex items-baseline gap-0.5 pr-2 sm:pr-3 border-r border-white/10">
           <span
             data-testid="hud-position"
-            className="font-display text-2xl sm:text-3xl font-extrabold leading-none text-[#F5B942]"
+            className="font-display text-xl sm:text-3xl font-extrabold leading-none text-[#F5B942]"
           >
             {telemetry.position}
           </span>
-          <span className="font-display text-[11px] font-bold text-[#F5B942]/80 mr-1">
+          <span className="font-display text-[10px] sm:text-[11px] font-bold text-[#F5B942]/80 mr-0.5 sm:mr-1">
             {getOrdinalSuffix(telemetry.position)}
           </span>
-          <span className="font-mono-nums text-xs text-[#C8D1DE]/70">
+          <span className="font-mono-nums text-[11px] sm:text-xs text-[#C8D1DE]/70">
             /{telemetry.totalRacers}
           </span>
         </div>
 
-        <div className="flex flex-col text-[10px] sm:text-[11px] font-mono-nums leading-tight min-w-[116px]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[#C8D1DE]/65 truncate max-w-[78px]">
+        <div className="flex flex-col text-[10px] sm:text-[11px] font-mono-nums leading-tight min-w-[88px] sm:min-w-[116px]">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+            <span className="text-[#C8D1DE]/65 truncate max-w-[46px] sm:max-w-[78px]">
               {telemetry.aheadName ? `▲ ${telemetry.aheadName.split(' ')[0]}` : '▲ LEADER'}
             </span>
             <span className="text-[#00E5FF] font-bold">
               {telemetry.position === 1 ? 'P1' : formatGapSec(telemetry.gapAheadMs, '-')}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 mt-0.5">
-            <span className="text-[#C8D1DE]/65 truncate max-w-[78px]">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2 mt-0.5">
+            <span className="text-[#C8D1DE]/65 truncate max-w-[46px] sm:max-w-[78px]">
               {telemetry.behindName ? `▼ ${telemetry.behindName.split(' ')[0]}` : '▼ CLEAR'}
             </span>
             <span className="text-[#F5B942]">
@@ -89,7 +89,7 @@ export const RacePositionHud: React.FC<RacePositionHudProps> = ({ telemetry }) =
                 key={row.racerId}
                 className={`flex items-center justify-between gap-1.5 text-[10px] font-mono-nums px-1.5 py-0.5 rounded-xs ${
                   row.isPlayer
-                    ? 'bg-[#00E5FF]/15 text-[#F4F6FA] border-l-2 border-[#00E5FF]'
+                    ? 'bg-[#00E5FF]/15 text-[#F4F6FA] ring-1 ring-[#00E5FF]/45'
                     : 'text-[#C8D1DE]/85'
                 }`}
               >
@@ -112,7 +112,7 @@ export const RacePositionHud: React.FC<RacePositionHudProps> = ({ telemetry }) =
         {svgPoints && (
           <div
             data-testid="hud-minimap"
-            className="bg-[#080B10]/90 border border-white/14 p-1.5 rounded-sm w-[82px] h-[82px] sm:w-[104px] sm:h-[104px] shrink-0"
+            className="bg-[#080B10]/90 border border-white/14 p-1.5 rounded-sm w-[72px] h-[72px] sm:w-[104px] sm:h-[104px] shrink-0"
           >
             <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible" aria-label="Track minimap">
               <polygon

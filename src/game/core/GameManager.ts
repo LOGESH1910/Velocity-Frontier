@@ -29,7 +29,7 @@ import { RaceScene } from '../scenes/RaceScene';
 import { VehicleManager } from '../vehicles/VehicleManager';
 import { getVehicleById } from '../vehicles/vehicleCatalog';
 import { TrackManager } from '../tracks/TrackManager';
-import { getWorldById } from '../tracks/worldCatalog';
+import { getTrackById, getWorldForTrackId } from '../tracks/worldCatalog';
 import { PhysicsEngine } from '../physics/PhysicsEngine';
 import { AIManager } from '../ai/AIManager';
 import { RaceManager } from '../racing/RaceManager';
@@ -292,11 +292,15 @@ export class GameManager {
       this.saveManager.saveProfile(this.profile);
     }
 
-    this.trackManager.selectWorld('azure_coast');
+    const targetWorld = getWorldForTrackId(chosenTrackId);
+    this.trackManager.selectWorld(targetWorld.id);
     this.trackManager.selectTrack(chosenTrackId);
+    if (this.profile.selectedWorld !== targetWorld.id) {
+      this.profile = { ...this.profile, selectedWorld: targetWorld.id };
+      this.saveManager.saveProfile(this.profile);
+    }
 
-    const azureWorld = getWorldById('azure_coast');
-    const trackDef = azureWorld.tracks.find((t) => t.id === chosenTrackId) ?? azureWorld.tracks[0];
+    const trackDef = getTrackById(chosenTrackId);
     const vehicleId = this.profile.selectedVehicle;
     const spec = getVehicleById(vehicleId);
     const difficulty: AIDifficulty = this.profile.selectedDifficulty ?? 'medium';
@@ -398,8 +402,7 @@ export class GameManager {
     );
 
     const spec = getVehicleById(this.profile.selectedVehicle);
-    const azureWorld = getWorldById('azure_coast');
-    const trackDef = azureWorld.tracks.find((t) => t.id === this.activeTrackId) ?? azureWorld.tracks[0];
+    const trackDef = getTrackById(this.activeTrackId);
     const difficulty: AIDifficulty = this.profile.selectedDifficulty ?? 'medium';
 
     this.raceManager.startRace(
@@ -620,9 +623,7 @@ export class GameManager {
             )
           : null;
 
-        const azureWorld = getWorldById('azure_coast');
-        const trackDef =
-          azureWorld.tracks.find((t) => t.id === this.activeTrackId) ?? azureWorld.tracks[0];
+        const trackDef = getTrackById(this.activeTrackId);
         const spec = getVehicleById(this.profile.selectedVehicle);
 
         const summary = this.resultsManager.buildSummary({

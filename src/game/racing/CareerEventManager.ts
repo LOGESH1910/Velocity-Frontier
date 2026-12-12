@@ -54,12 +54,22 @@ export class CareerEventManager {
     const unlockedVehicles = [...profile.unlockedVehicles];
     const completedCareerEvents = [...prevCompleted];
 
+    const worldTrophies = { ...(profile.worldTrophies ?? {}) };
+    let championshipPoints = profile.championshipPoints ?? 0;
+    if (goalMet) {
+      championshipPoints += Math.max(4, 26 - finalPosition * 3);
+    }
+
     if (firstTimeClear) {
       completedCareerEvents.push(event.id);
       bonusCredits = event.rewardCredits;
       bonusXp = event.rewardXp;
 
       const unlockParts: string[] = [];
+      if (event.grantsWorldTrophy) {
+        worldTrophies[event.worldId] = true;
+        unlockParts.push(`World Trophy Earned`);
+      }
       if (event.unlocksEventId) {
         const nextEvt = this.getEventById(event.unlocksEventId);
         if (nextEvt) unlockParts.push(`Event Unlocked: ${nextEvt.title}`);
@@ -78,6 +88,8 @@ export class CareerEventManager {
       ...profile,
       unlockedVehicles,
       completedCareerEvents,
+      worldTrophies,
+      championshipPoints,
     };
 
     return {

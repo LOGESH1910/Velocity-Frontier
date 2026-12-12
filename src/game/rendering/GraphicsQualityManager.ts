@@ -2,6 +2,7 @@ import {
   GraphicsQualityProfile,
   GraphicsSettings,
   WeatherPresetId,
+  WorldId,
 } from '../core/types';
 
 export interface WeatherMeta {
@@ -49,6 +50,7 @@ export interface WeatherAtmosphereParams {
   bloomMultiplier: number;
   gantryGlowMultiplier: number;
   waterSprayColor: string;
+  precipitationKind?: 'rain' | 'snow' | 'sand';
 }
 
 export const WEATHER_CATALOG: WeatherMeta[] = [
@@ -102,11 +104,354 @@ export const WEATHER_CATALOG: WeatherMeta[] = [
   },
 ];
 
-export function getWeatherMeta(id: WeatherPresetId): WeatherMeta {
-  return WEATHER_CATALOG.find((w) => w.id === id) ?? WEATHER_CATALOG[0];
+export function getWeatherMeta(id: WeatherPresetId, worldId: WorldId = 'azure_coast'): WeatherMeta {
+  const base = WEATHER_CATALOG.find((w) => w.id === id) ?? WEATHER_CATALOG[0];
+  if (worldId === 'dustline_desert') {
+    const map: Partial<Record<WeatherPresetId, Partial<WeatherMeta>>> = {
+      clear_sunset: { label: 'Crimson Canyon Dusk', shortLabel: 'Canyon Dusk', description: 'Crisp red-rock twilight over sunlit dunes and high-grip canyon tarmac.' },
+      golden_hour: { label: 'Mirage Heatwave', shortLabel: 'Mirage', description: 'Blazing amber sunbeams with atmospheric desert heat shimmer.' },
+      cloudy: { label: 'Dust Haze', shortLabel: 'Haze', description: 'High desert overcast with wind-suspended ochre silt and cool shadow contrast.' },
+      light_rain: { label: 'Sand Squall', shortLabel: 'Sand Wind', description: 'Crosswind desert gusts driving sand across canyon curves and slick damp shoulders.' },
+      heavy_rain: { label: 'Desert Sandstorm', shortLabel: 'Sandstorm', description: 'Dense wind-whipped dust storm reducing sightlines with amber beacons active.' },
+      night: { label: 'Starlit Canyon', shortLabel: 'Night', description: 'Clear desert starfield, projector beams, and canyon floodlight pylons.' },
+    };
+    return { ...base, ...(map[id] ?? {}) };
+  }
+  if (worldId === 'apex_alpine') {
+    const map: Partial<Record<WeatherPresetId, Partial<WeatherMeta>>> = {
+      clear_sunset: { label: 'Alpine Sunset', shortLabel: 'Sunset', description: 'Crisp mountain air, rose-gold glacier peaks, and brisk evening shadows.' },
+      golden_hour: { label: 'Summit Dawn', shortLabel: 'Dawn', description: 'Sharp low-angle golden sunlight across snow ridges and glacial lakes.' },
+      cloudy: { label: 'Mountain Fog', shortLabel: 'Fog', description: 'High-altitude cloud bank enveloping pine slopes and stone viaducts.' },
+      light_rain: { label: 'Light Snowfall', shortLabel: 'Snowfall', description: 'Flurries drifting across damp passes with reduced snow-zone grip.' },
+      heavy_rain: { label: 'Alpine Blizzard', shortLabel: 'Blizzard', description: 'Driving mountain snowstorm with icy hairpins and luminous track markers.' },
+      night: { label: 'Glacier Midnight', shortLabel: 'Night', description: 'Moonlit peaks, crisp frost shimmer, and illuminated mountain tunnels.' },
+    };
+    return { ...base, ...(map[id] ?? {}) };
+  }
+  if (worldId === 'neon_metropolis') {
+    const map: Partial<Record<WeatherPresetId, Partial<WeatherMeta>>> = {
+      clear_sunset: { label: 'Skyline Dusk', shortLabel: 'Dusk', description: 'Warm amber horizon behind towering glass canyons as city LEDs ignite.' },
+      golden_hour: { label: 'Harbor Sunset', shortLabel: 'Sunset', description: 'Low golden light reflecting off glass facades and elevated expressways.' },
+      cloudy: { label: 'Smog Overcast', shortLabel: 'Overcast', description: 'Moody urban cloud ceiling amplifying cyan and amber architectural glow.' },
+      light_rain: { label: 'Neon Drizzle', shortLabel: 'Neon Rain', description: 'Slick mirror-like asphalt reflecting vibrant city light towers.' },
+      heavy_rain: { label: 'Cyber Downpour', shortLabel: 'Storm', description: 'Heavy urban rainstorm with intense wet-surface specular reflections.' },
+      night: { label: 'Neon Midnight', shortLabel: 'Midnight', description: 'Full luminous metropolis skyline, expressway beacons, and glowing tunnels.' },
+    };
+    return { ...base, ...(map[id] ?? {}) };
+  }
+  if (worldId === 'wildshadow_forest') {
+    const map: Partial<Record<WeatherPresetId, Partial<WeatherMeta>>> = {
+      clear_sunset: { label: 'Canopy Sunset', shortLabel: 'Sunset', description: 'Warm dusk rays filtering through towering evergreen valley timber.' },
+      golden_hour: { label: 'Sunbeam Valley', shortLabel: 'Sunbeams', description: 'Golden volumetric shafts piercing morning mist and waterfall spray.' },
+      cloudy: { label: 'Emerald Mist', shortLabel: 'Mist', description: 'Cool valley fog hugging pine ridges and mossy riverbanks.' },
+      light_rain: { label: 'Forest Shower', shortLabel: 'Shower', description: 'Slick woodland asphalt, wet timber bridges, and damp gravel edges.' },
+      heavy_rain: { label: 'Tempest Woods', shortLabel: 'Storm', description: 'Heavy canopy downpour turning forest shoulders muddy and treacherous.' },
+      night: { label: 'Shadowed Woods', shortLabel: 'Night', description: 'Pitch-dark forest canopy pierced by hypercar beams and corner beacons.' },
+    };
+    return { ...base, ...(map[id] ?? {}) };
+  }
+  return base;
 }
 
-export function getWeatherAtmosphereParams(id: WeatherPresetId): WeatherAtmosphereParams {
+export function getWeatherAtmosphereParams(
+  id: WeatherPresetId,
+  worldId: WorldId = 'azure_coast',
+): WeatherAtmosphereParams {
+  const base = getBaseWeatherAtmosphereParams(id);
+  if (worldId === 'azure_coast') return base;
+
+  if (worldId === 'dustline_desert') {
+    switch (id) {
+      case 'light_rain':
+      case 'heavy_rain': {
+        const heavy = id === 'heavy_rain';
+        return {
+          ...base,
+          skyTop: heavy ? '#4E3122' : '#402B24',
+          skyMid: heavy ? '#8A5638' : '#7A5138',
+          skyHorizon: heavy ? '#D48C56' : '#E2A369',
+          sunGlow: '#FFA24C',
+          fogColor: heavy ? '#9E6B47' : '#855F45',
+          fogDensityRace: heavy ? 0.0046 : 0.003,
+          hemiSky: '#F0BA86',
+          hemiGround: '#4A2E1D',
+          keyColor: '#FFD09C',
+          keyIntensity: heavy ? 1.75 : 2.1,
+          rimColor: '#FF9447',
+          asphaltWetness: 0.04,
+          puddleCoverage: 0.0,
+          rainIntensity: heavy ? 0.92 : 0.45,
+          windStrength: heavy ? 0.95 : 0.72,
+          waterSprayColor: '#E5B87B',
+          precipitationKind: 'sand',
+        };
+      }
+      case 'night':
+        return {
+          ...base,
+          skyTop: '#070812',
+          skyMid: '#18182E',
+          skyHorizon: '#3B2C44',
+          sunGlow: '#FF9B42',
+          fogColor: '#191728',
+          hemiGround: '#2A1D18',
+          rimColor: '#F59E0B',
+          asphaltWetness: 0.02,
+          puddleCoverage: 0.0,
+          waterSprayColor: '#C9A276',
+          precipitationKind: 'sand',
+        };
+      case 'cloudy':
+        return {
+          ...base,
+          skyTop: '#3B3438',
+          skyMid: '#6E5A50',
+          skyHorizon: '#C99E7B',
+          fogColor: '#7A6454',
+          hemiSky: '#DFC5AE',
+          hemiGround: '#3E2B1E',
+          keyColor: '#F4D8BE',
+          asphaltWetness: 0.02,
+          puddleCoverage: 0.0,
+          waterSprayColor: '#D6B183',
+          precipitationKind: 'sand',
+        };
+      case 'golden_hour':
+      case 'clear_sunset':
+      default:
+        return {
+          ...base,
+          skyTop: '#1E1B33',
+          skyMid: '#6E352C',
+          skyHorizon: '#FF9D47',
+          sunGlow: '#FF6B2B',
+          fogColor: '#694435',
+          fogDensityRace: 0.0021,
+          hemiSky: '#FFD4A6',
+          hemiGround: '#47281A',
+          keyColor: '#FFE0B5',
+          keyIntensity: 2.85,
+          rimColor: '#FF8F42',
+          asphaltWetness: 0.0,
+          puddleCoverage: 0.0,
+          waterSprayColor: '#E5B87B',
+          precipitationKind: 'sand',
+        };
+    }
+  }
+
+  if (worldId === 'apex_alpine') {
+    switch (id) {
+      case 'light_rain':
+      case 'heavy_rain': {
+        const heavy = id === 'heavy_rain';
+        return {
+          ...base,
+          skyTop: heavy ? '#1D293B' : '#263850',
+          skyMid: heavy ? '#4B607A' : '#587494',
+          skyHorizon: heavy ? '#9EB4CC' : '#BDD2E6',
+          sunGlow: '#E6F2FF',
+          fogColor: heavy ? '#7E95AD' : '#738BA6',
+          fogDensityRace: heavy ? 0.0048 : 0.0031,
+          hemiSky: '#DCEBFF',
+          hemiGround: '#3A4A5E',
+          keyColor: '#EFF7FF',
+          keyIntensity: heavy ? 1.55 : 1.85,
+          rimColor: '#7EE8FF',
+          asphaltWetness: heavy ? 0.68 : 0.45,
+          puddleCoverage: heavy ? 0.42 : 0.22,
+          rainIntensity: heavy ? 0.96 : 0.54,
+          waterSprayColor: '#EDF6FF',
+          precipitationKind: 'snow',
+        };
+      }
+      case 'night':
+        return {
+          ...base,
+          skyTop: '#050B18',
+          skyMid: '#0F223E',
+          skyHorizon: '#2A4E78',
+          sunGlow: '#38E8FF',
+          fogColor: '#122238',
+          hemiSky: '#6FA3E8',
+          hemiGround: '#1D2C3F',
+          rimColor: '#38E8FF',
+          asphaltWetness: 0.25,
+          waterSprayColor: '#DDEFFF',
+          precipitationKind: 'snow',
+        };
+      case 'cloudy':
+        return {
+          ...base,
+          skyTop: '#2A3B4F',
+          skyMid: '#566D85',
+          skyHorizon: '#B2C6D9',
+          fogColor: '#697F96',
+          fogDensityRace: 0.0032,
+          hemiSky: '#D5E5F5',
+          hemiGround: '#2C3847',
+          waterSprayColor: '#DCEBFA',
+          precipitationKind: 'snow',
+        };
+      case 'golden_hour':
+      case 'clear_sunset':
+      default:
+        return {
+          ...base,
+          skyTop: '#0D2345',
+          skyMid: '#2E5B8A',
+          skyHorizon: id === 'golden_hour' ? '#FFC48C' : '#F4B69C',
+          sunGlow: '#FFB87A',
+          fogColor: '#486787',
+          fogDensityRace: 0.0016,
+          hemiSky: '#CBE5FF',
+          hemiGround: '#2B3A4A',
+          keyColor: '#FFF0DC',
+          keyIntensity: 2.7,
+          rimColor: '#6AD4FF',
+          waterSprayColor: '#E8F3FF',
+          precipitationKind: 'snow',
+        };
+    }
+  }
+
+  if (worldId === 'neon_metropolis') {
+    switch (id) {
+      case 'light_rain':
+      case 'heavy_rain': {
+        const heavy = id === 'heavy_rain';
+        return {
+          ...base,
+          skyTop: '#070A16',
+          skyMid: '#121E38',
+          skyHorizon: '#233B66',
+          sunGlow: '#00E5FF',
+          fogColor: '#131E36',
+          fogDensityRace: heavy ? 0.0034 : 0.0024,
+          hemiSky: '#6898D8',
+          hemiGround: '#101829',
+          keyColor: '#C2DEFF',
+          keyIntensity: heavy ? 1.55 : 1.75,
+          rimColor: '#00E5FF',
+          rimIntensity: 2.0,
+          asphaltWetness: heavy ? 1.0 : 0.85,
+          puddleCoverage: heavy ? 0.9 : 0.65,
+          headlightBeamStrength: 0.9,
+          bloomMultiplier: 1.38,
+          gantryGlowMultiplier: 1.9,
+          exposure: 1.12,
+          precipitationKind: 'rain',
+        };
+      }
+      case 'night':
+        return {
+          ...base,
+          skyTop: '#040610',
+          skyMid: '#0A1328',
+          skyHorizon: '#182C54',
+          sunGlow: '#00E5FF',
+          fogColor: '#0C152B',
+          fogDensityRace: 0.0021,
+          hemiSky: '#5C88D6',
+          hemiGround: '#0F1624',
+          keyColor: '#C7DCFF',
+          keyIntensity: 2.15,
+          rimColor: '#00E5FF',
+          rimIntensity: 2.05,
+          asphaltWetness: 0.58,
+          puddleCoverage: 0.35,
+          headlightBeamStrength: 1.0,
+          bloomMultiplier: 1.42,
+          gantryGlowMultiplier: 2.15,
+          exposure: 1.18,
+          precipitationKind: 'rain',
+        };
+      default:
+        return {
+          ...base,
+          skyTop: '#101830',
+          skyMid: '#293B63',
+          skyHorizon: id === 'golden_hour' ? '#FF9E5E' : '#EB8D65',
+          fogColor: '#253352',
+          asphaltWetness: 0.22,
+          puddleCoverage: 0.14,
+          bloomMultiplier: 1.18,
+          gantryGlowMultiplier: 1.45,
+          precipitationKind: 'rain',
+        };
+    }
+  }
+
+  // wildshadow_forest
+  switch (id) {
+    case 'light_rain':
+    case 'heavy_rain': {
+      const heavy = id === 'heavy_rain';
+      return {
+        ...base,
+        skyTop: '#11221E',
+        skyMid: '#24403A',
+        skyHorizon: '#56786F',
+        sunGlow: '#8CD4B8',
+        fogColor: '#36524B',
+        fogDensityRace: heavy ? 0.0042 : 0.003,
+        hemiSky: '#98C4B4',
+        hemiGround: '#16261E',
+        keyColor: '#C9E8DA',
+        keyIntensity: heavy ? 1.4 : 1.65,
+        rimColor: '#4ADE80',
+        waterSprayColor: '#B5C2B4',
+        precipitationKind: 'rain',
+      };
+    }
+    case 'night':
+      return {
+        ...base,
+        skyTop: '#040C0B',
+        skyMid: '#0A1E1B',
+        skyHorizon: '#163B35',
+        sunGlow: '#34D399',
+        fogColor: '#0C1E1B',
+        hemiSky: '#3E7A69',
+        hemiGround: '#0B1712',
+        rimColor: '#10B981',
+        precipitationKind: 'rain',
+      };
+    case 'cloudy':
+      return {
+        ...base,
+        skyTop: '#1D2F2B',
+        skyMid: '#3C5951',
+        skyHorizon: '#89A89C',
+        fogColor: '#4D6B62',
+        fogDensityRace: 0.0033,
+        hemiSky: '#B2D4C6',
+        hemiGround: '#192920',
+        precipitationKind: 'rain',
+      };
+    case 'golden_hour':
+    case 'clear_sunset':
+    default:
+      return {
+        ...base,
+        skyTop: '#0B2420',
+        skyMid: '#204A3F',
+        skyHorizon: '#EAA85A',
+        sunGlow: '#FFB75E',
+        fogColor: '#314F44',
+        fogDensityRace: 0.0022,
+        hemiSky: '#BBE6C9',
+        hemiGround: '#1C2E21',
+        keyColor: '#FFE8BA',
+        keyIntensity: 2.55,
+        rimColor: '#34D399',
+        volumetricSunStrength: id === 'golden_hour' ? 1.0 : 0.72,
+        precipitationKind: 'rain',
+      };
+  }
+}
+
+function getBaseWeatherAtmosphereParams(id: WeatherPresetId): WeatherAtmosphereParams {
   switch (id) {
     case 'golden_hour':
       return {

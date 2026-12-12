@@ -1,9 +1,36 @@
 import { VEHICLE_CATALOG } from '../../game/vehicles/vehicleCatalog';
-import { GameSettings, PlayerProfile, VehicleCustomization, VehicleId } from '../../game/core/types';
+import { GameSettings, PlayerProfile, VehicleCustomization, VehicleId, WorldId } from '../../game/core/types';
 import { createDefaultSettings, sanitizeSettings } from '../settings/SettingsManager';
 
 const PROFILE_STORAGE_KEY = 'velocity_frontier_profile_v1';
 const SETTINGS_STORAGE_KEY = 'velocity_frontier_settings_v1';
+
+const VALID_WORLDS = new Set<WorldId>([
+  'azure_coast',
+  'dustline_desert',
+  'apex_alpine',
+  'neon_metropolis',
+  'wildshadow_forest',
+]);
+
+export function migrateWorldId(rawId: unknown): WorldId {
+  if (typeof rawId === 'string') {
+    if (VALID_WORLDS.has(rawId as WorldId)) return rawId as WorldId;
+    switch (rawId) {
+      case 'solar_dunes':
+        return 'dustline_desert';
+      case 'aurora_peak':
+        return 'apex_alpine';
+      case 'neon_kirisame':
+        return 'neon_metropolis';
+      case 'verde_wild':
+        return 'wildshadow_forest';
+      case 'obsidian_rift':
+        return 'azure_coast';
+    }
+  }
+  return 'azure_coast';
+}
 
 export interface StoredGameData {
   profile: PlayerProfile;
@@ -39,6 +66,8 @@ export function createDefaultProfile(): PlayerProfile {
     bestTrackTimes: {},
     totalWins: 0,
     totalPodiums: 0,
+    worldTrophies: {},
+    championshipPoints: 0,
   };
 }
 
@@ -69,7 +98,11 @@ export function sanitizeProfile(raw: Partial<PlayerProfile> | null | undefined):
   if (!unlocked.includes('vortex_x')) unlocked.unshift('vortex_x');
 
   const difficulty =
-    raw.selectedDifficulty === 'easy' || raw.selectedDifficulty === 'hard'
+    raw.selectedDifficulty === 'easy' ||
+    raw.selectedDifficulty === 'easy_medium' ||
+    raw.selectedDifficulty === 'medium' ||
+    raw.selectedDifficulty === 'medium_hard' ||
+    raw.selectedDifficulty === 'hard'
       ? raw.selectedDifficulty
       : 'medium';
 
@@ -91,6 +124,14 @@ export function sanitizeProfile(raw: Partial<PlayerProfile> | null | undefined):
     }
   }
 
+  const worldTrophies: Partial<Record<WorldId, boolean>> = {};
+  if (raw.worldTrophies && typeof raw.worldTrophies === 'object') {
+    for (const [k, v] of Object.entries(raw.worldTrophies)) {
+      const migrated = migrateWorldId(k);
+      if (v) worldTrophies[migrated] = true;
+    }
+  }
+
   return {
     driverName:
       typeof raw.driverName === 'string' && raw.driverName.trim().length > 0
@@ -100,7 +141,7 @@ export function sanitizeProfile(raw: Partial<PlayerProfile> | null | undefined):
     xp: typeof raw.xp === 'number' && raw.xp >= 0 ? Math.round(raw.xp) : defaults.xp,
     level: typeof raw.level === 'number' && raw.level >= 1 ? Math.round(raw.level) : defaults.level,
     selectedVehicle: raw.selectedVehicle && validVehicleIds.has(raw.selectedVehicle) ? raw.selectedVehicle : 'vortex_x',
-    selectedWorld: raw.selectedWorld ?? defaults.selectedWorld,
+    selectedWorld: migrateWorldId(raw.selectedWorld),
     selectedMode: raw.selectedMode ?? defaults.selectedMode,
     selectedDifficulty: difficulty,
     unlockedVehicles: unlocked,
@@ -113,6 +154,11 @@ export function sanitizeProfile(raw: Partial<PlayerProfile> | null | undefined):
     bestTrackTimes,
     totalWins: typeof raw.totalWins === 'number' && raw.totalWins >= 0 ? Math.round(raw.totalWins) : 0,
     totalPodiums: typeof raw.totalPodiums === 'number' && raw.totalPodiums >= 0 ? Math.round(raw.totalPodiums) : 0,
+    worldTrophies,
+    championshipPoints:
+      typeof raw.championshipPoints === 'number' && raw.championshipPoints >= 0
+        ? Math.round(raw.championshipPoints)
+        : 0,
   };
 }
 

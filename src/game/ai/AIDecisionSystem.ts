@@ -34,6 +34,7 @@ export interface AIDecisionInput {
   currentPreferredOffset: number;
   seedOffset: number;
   elapsedSec: number;
+  surfaceHint?: { gripMultiplier: number; brakeMultiplier: number };
 }
 
 export interface AIDecisionOutput {
@@ -129,6 +130,7 @@ export class AIDecisionSystem {
       speedMps,
       difficulty,
       vehicleMaxSpeedMps * skillFactor,
+      obs.surfaceHint,
     );
 
     let targetSpeedMps = Math.min(
@@ -136,9 +138,17 @@ export class AIDecisionSystem {
       lookahead.cornerTargetSpeedMps * skillFactor,
     );
 
-    // Subtle periodic human-like imperfection on Easy / Medium
+    // Subtle periodic human-like imperfection scaling across Easy -> Medium-Hard
     if (mistakeTimerSec > 0) {
-      targetSpeedMps *= difficulty === 'easy' ? 0.78 : 0.90;
+      const mistakeScale =
+        difficulty === 'easy'
+          ? 0.78
+          : difficulty === 'easy_medium'
+            ? 0.84
+            : difficulty === 'medium'
+              ? 0.90
+              : 0.94;
+      targetSpeedMps *= mistakeScale;
     }
 
     // 3. Spatial awareness: check cars directly ahead, alongside, or close behind
@@ -214,7 +224,8 @@ export class AIDecisionSystem {
       nearestAhead &&
       nearestAhead.distM < 24.0 &&
       Math.abs(nearestAhead.latDiff) < 2.6 &&
-      (targetSpeedMps > nearestAhead.obs.speedMps + 1.8 || profile.aggression > 0.72) &&
+      (targetSpeedMps > nearestAhead.obs.speedMps + 1.8 ||
+        (difficulty !== 'easy' && profile.aggression > (difficulty === 'hard' ? 0.62 : 0.72))) &&
       !lookahead.shouldBrake
     ) {
       // Tactical Overtake: pick wider open side inside track boundaries
@@ -231,7 +242,12 @@ export class AIDecisionSystem {
       state = 'Overtaking';
       // Slight overtake push within physical limits
       targetSpeedMps = Math.min(vehicleMaxSpeedMps, targetSpeedMps * 1.03);
-    } else if (closeBehind && difficulty !== 'easy' && profile.aggression > 0.74 && !lookahead.shouldBrake) {
+    } else if (
+      closeBehind &&
+      difficulty !== 'easy' &&
+      profile.aggression > (difficulty === 'easy_medium' ? 0.82 : difficulty === 'medium' ? 0.74 : 0.64) &&
+      !lookahead.shouldBrake
+    ) {
       // DefendingPosition: hold inside/center line smoothly without erratic swerving
       state = 'DefendingPosition';
       desiredOffset = THREE.MathUtils.clamp(

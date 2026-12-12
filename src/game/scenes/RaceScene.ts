@@ -11,9 +11,15 @@ import {
   VehicleCustomization,
   VehicleId,
   VehicleRuntimeState,
+  VehicleSpec,
   WeatherPresetId,
+  WorldId,
 } from '../core/types';
 import { RacePhysicsWorld } from '../physics/RacePhysicsWorld';
+import {
+  computeAISurfaceGripHint,
+  computeEffectiveSurfaceBehavior,
+} from '../physics/SurfacePhysicsManager';
 import { VehiclePhysicsController } from '../physics/VehiclePhysicsController';
 import { buildStaggeredStartingGrid, GridSlotPose } from '../racing/RaceGrid';
 import { RacerProgressInput } from '../racing/RacePositionManager';
@@ -24,16 +30,18 @@ import {
   getWeatherMeta,
   resolveQualityProfile,
 } from '../rendering/GraphicsQualityManager';
-import { AzureCoastCircuitRig, buildAzureCoastCircuit } from '../tracks/AzureCoastCircuit';
+import { getCircuitBlueprint } from '../tracks/TrackRegistry';
 import { getVehicleById } from '../vehicles/vehicleCatalog';
 import { buildVortexXShowcaseModel, VortexXRig } from '../vehicles/VortexXBuilder';
 import { AdvancedVehicleVfx } from '../vfx/AdvancedVehicleVfx';
 import { MultiVehicleVfx } from '../vfx/MultiVehicleVfx';
+import { buildWorldCircuit } from '../worlds/WorldFactory';
+import { WorldCircuitRig } from '../worlds/WorldRig';
 import { PodiumStage } from './PodiumStage';
 
 export class RaceScene {
   public readonly scene: THREE.Scene;
-  public readonly circuit: AzureCoastCircuitRig;
+  public readonly circuit: WorldCircuitRig;
   public readonly vfx: AdvancedVehicleVfx;
   public readonly aiVfx: MultiVehicleVfx;
   public readonly sharedWorld = new RacePhysicsWorld();
@@ -45,6 +53,8 @@ export class RaceScene {
   public aiManager: AIOpponentManager | null = null;
   public podiumStage: PodiumStage;
 
+  private readonly worldId: WorldId;
+  private readonly playerSpec: VehicleSpec;
   private assetManager: AssetManager;
   private lighting: AdvancedLighting;
   private reflections: EnvironmentReflections | null = null;
@@ -64,14 +74,17 @@ export class RaceScene {
     this.assetManager = assetManager;
     this.playerVehicleId = vehicleId;
     const spec = getVehicleById(vehicleId);
+    this.playerSpec = spec;
     this.playerVehicleName = spec.name;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#080B10');
 
-    this.circuit = buildAzureCoastCircuit(assetManager, trackId);
+    const bp = getCircuitBlueprint(trackId);
+    this.worldId = bp.worldId;
+    this.circuit = buildWorldCircuit(assetManager, trackId);
     this.scene.add(this.circuit.root);
 
-    this.racingLine = new AIRacingLine(this.circuit.curve, 8.0, 280);
+    this.racingLine = new AIRacingLine(this.circuit.curve, bp.halfWidth, 280);
     this.gridSlots = buildStaggeredStartingGrid(this.circuit.curve, 8);
     this.playerSlot = this.gridSlots[this.gridSlots.length - 1];
 
@@ -191,20 +204,25 @@ export class RaceScene {
     const profile = resolveQualityProfile(graphics, isSoftwareGl, false);
     this.activeProfile = profile;
 
-    const weatherParams = getWeatherAtmosphereParams(weatherPreset);
+    const weatherParams = getWeatherAtmosphereParams(weatherPreset, this.worldId);
     this.wetness = weatherParams.asphaltWetness;
 
     this.circuit.setWeather(weatherPreset);
     this.circuit.setDetailLevel(graphics.environmentDetail);
     this.vfx.setDensity(graphics.particles);
-    this.vfx.setWeather(weatherPreset);
+    this.vfx.setWeather(weatherPreset, this.worldId);
     this.aiVfx.setDensity(graphics.particles);
-    this.aiVfx.setWeather(weatherPreset);
-    this.lighting.applyWeatherAndQuality(weatherPreset, profile, isSoftwareGl);
-    this.reflections?.applyToScene(this.scene, weatherPreset, profile.reflectionIntensity);
+    this.aiVfx.setWeather(weatherPreset, this.worldId);
+    this.lighting.applyWeatherAndQuality(weatherPreset, profile, isSoftwareGl, this.worldId);
+    this.reflections?.applyToScene(
+      this.scene,
+      weatherPreset,
+      profile.reflectionIntensity,
+      this.worldId,
+    );
     this.vehicleRig?.setWeatherState(this.wetness, this.elapsed);
 
-    const isNight = getWeatherMeta(weatherPreset).isNight;
+    const isNight = getWeatherMeta(weatherPreset, this.worldId).isNight;
     const isNightOrRain = isNight || weatherParams.rainIntensity > 0.25;
     this.aiManager?.setHeadlights(isNightOrRain, isNight ? 1.0 : 0.4);
   }
@@ -217,7 +235,7 @@ export class RaceScene {
   ): VehicleRuntimeState {
     const effectivePlayerInput: DrivingInputState = canDrive
       ? playerInput
-      : { throttle: 0, brake: 1, steer: 0, handbrake: true };
+      : { throttle: 0, brake: 0, steer: 0, handbrake: true };
 
     const preState = this.physics.getRuntimeState();
     const playerProj = this.racingLine.projectPosition({
@@ -226,6 +244,12 @@ export class RaceScene {
       z: preState.position[2],
     });
 
+    const playerSurface =
+      this.circuit.resolveSurfaceAt?.(playerProj.t, playerProj.lateralOffset) ?? 'dry_asphalt';
+    this.physics.setSurfaceBehavior(
+      computeEffectiveSurfaceBehavior(playerSurface, this.playerSpec, this.activeWeather),
+    );
+
     this.aiManager?.updateDecisions(
       dt,
       canDrive,
@@ -233,6 +257,13 @@ export class RaceScene {
       this.racingLine,
       preState,
       playerProj,
+      (t, lateralOffset, spec) => {
+        const surf = this.circuit.resolveSurfaceAt?.(t, lateralOffset) ?? 'dry_asphalt';
+        return {
+          behavior: computeEffectiveSurfaceBehavior(surf, spec, this.activeWeather),
+          aiHint: computeAISurfaceGripHint(surf, this.activeWeather),
+        };
+      },
     );
 
     let maxPlayerImpulse = 0;
@@ -291,19 +322,10 @@ export class RaceScene {
     RacerProgressInput,
     'position3D' | 'splineT' | 'minimapXY' | 'speedKmh'
   >[] {
-    const out: Omit<RacerProgressInput, 'position3D' | 'splineT' | 'minimapXY' | 'speedKmh'>[] = [
-      {
-        racerId: 'player',
-        name: this.driverName,
-        number: '01',
-        isPlayer: true,
-        vehicleId: this.playerVehicleId,
-        vehicleName: this.playerVehicleName,
-        paintColor: this.playerPaintColor,
-      },
-    ];
+    const out: Omit<RacerProgressInput, 'position3D' | 'splineT' | 'minimapXY' | 'speedKmh'>[] = [];
     if (this.aiManager) {
-      for (const drv of this.aiManager.drivers) {
+      for (let i = 0; i < this.aiManager.drivers.length; i++) {
+        const drv = this.aiManager.drivers[i];
         out.push({
           racerId: drv.entry.id,
           name: drv.entry.name,
@@ -313,9 +335,20 @@ export class RaceScene {
           vehicleName: drv.spec.name,
           paintColor: drv.entry.paintColor,
           aiState: drv.getBehaviorState(),
+          gridOrder: i,
         });
       }
     }
+    out.push({
+      racerId: 'player',
+      name: this.driverName,
+      number: '01',
+      isPlayer: true,
+      vehicleId: this.playerVehicleId,
+      vehicleName: this.playerVehicleName,
+      paintColor: this.playerPaintColor,
+      gridOrder: out.length,
+    });
     return out;
   }
 

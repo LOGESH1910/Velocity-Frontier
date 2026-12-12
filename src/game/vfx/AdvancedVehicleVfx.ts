@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { ParticleDensity, VehicleRuntimeState, WeatherPresetId } from '../core/types';
+import { ParticleDensity, VehicleRuntimeState, WeatherPresetId, WorldId } from '../core/types';
 import { getWeatherAtmosphereParams, WeatherAtmosphereParams } from '../rendering/GraphicsQualityManager';
+import { SURFACE_PROFILES } from '../physics/SurfacePhysicsManager';
 import { CinematicEffects } from './CinematicEffects';
 import { EnvironmentalEffects } from './EnvironmentalEffects';
 import { ExhaustEffects } from './ExhaustEffects';
@@ -37,6 +38,8 @@ export class AdvancedVehicleVfx {
   private cinematic: CinematicEffects;
 
   private densityScale = 1.0;
+  private worldId: WorldId = 'azure_coast';
+  private weatherId: WeatherPresetId = 'clear_sunset';
   private weatherParams: WeatherAtmosphereParams = getWeatherAtmosphereParams('clear_sunset');
   private prevThrottle = 0;
   private readonly _carPos = new THREE.Vector3();
@@ -56,8 +59,10 @@ export class AdvancedVehicleVfx {
     this.applyWeatherState();
   }
 
-  setWeather(weatherId: WeatherPresetId): void {
-    this.weatherParams = getWeatherAtmosphereParams(weatherId);
+  setWeather(weatherId: WeatherPresetId, worldId: WorldId = this.worldId): void {
+    this.weatherId = weatherId;
+    this.worldId = worldId;
+    this.weatherParams = getWeatherAtmosphereParams(weatherId, worldId);
     this.applyWeatherState();
   }
 
@@ -67,8 +72,9 @@ export class AdvancedVehicleVfx {
       this.weatherParams.rainIntensity,
       this.weatherParams.windStrength,
       this.densityScale,
+      this.weatherParams.precipitationKind ?? 'rain',
     );
-    this.envVfx.setWeather(this.weatherParams.id, this.densityScale);
+    this.envVfx.setWeather(this.weatherId, this.densityScale, this.worldId);
   }
 
   triggerFinishBurst(carPos: THREE.Vector3): void {
@@ -82,11 +88,20 @@ export class AdvancedVehicleVfx {
 
   update(dt: number, carObj: THREE.Object3D, state: VehicleRuntimeState): void {
     carObj.getWorldPosition(this._carPos);
+    const surfProfile = SURFACE_PROFILES[state.surfaceType ?? 'dry_asphalt'];
+    const kickup = surfProfile?.particleKickupRate ?? 0;
+    if (kickup > 0.1) {
+      this.tires.setSprayColor(surfProfile.sprayColor, Math.max(this.weatherParams.asphaltWetness, 0.25));
+    } else {
+      this.tires.setSprayColor(this.weatherParams.waterSprayColor, this.weatherParams.asphaltWetness);
+    }
+
     const profile = computeVehicleVfxProfile(
       state,
       this.weatherParams,
       this.prevThrottle,
       this.densityScale,
+      kickup,
     );
     this.prevThrottle = state.throttle;
 

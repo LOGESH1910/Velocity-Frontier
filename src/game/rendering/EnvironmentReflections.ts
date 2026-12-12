@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { WeatherPresetId } from '../core/types';
+import { WeatherPresetId, WorldId } from '../core/types';
 import { getWeatherAtmosphereParams } from './GraphicsQualityManager';
 
 /**
- * Generates physically-inspired coastal HDR-like equirectangular reflections
- * calibrated for each weather/time-of-day preset and updates optional live
- * reflection probes on desktop ULTRA GPUs.
+ * Generates physically-inspired HDR-like equirectangular reflections
+ * calibrated for each weather/time-of-day preset and world geography,
+ * and updates optional live reflection probes on desktop ULTRA GPUs.
  */
 export class EnvironmentReflections {
   private pmremGenerator: THREE.PMREMGenerator;
-  private envTargets = new Map<WeatherPresetId, THREE.WebGLRenderTarget>();
+  private envTargets = new Map<string, THREE.WebGLRenderTarget>();
   private cubeRT: THREE.WebGLCubeRenderTarget | null = null;
   private cubeCamera: THREE.CubeCamera | null = null;
   private probeFrameCounter = 0;
@@ -19,8 +19,8 @@ export class EnvironmentReflections {
     this.pmremGenerator.compileEquirectangularShader();
   }
 
-  private buildEquirectangularTexture(preset: WeatherPresetId): THREE.DataTexture {
-    const params = getWeatherAtmosphereParams(preset);
+  private buildEquirectangularTexture(preset: WeatherPresetId, worldId: WorldId): THREE.DataTexture {
+    const params = getWeatherAtmosphereParams(preset, worldId);
     const width = 128;
     const height = 64;
     const data = new Uint8Array(width * height * 4);
@@ -29,14 +29,24 @@ export class EnvironmentReflections {
     const midCol = new THREE.Color(params.skyMid);
     const horCol = new THREE.Color(params.skyHorizon);
     const sunCol = new THREE.Color(params.sunGlow);
-    const oceanCol = new THREE.Color(params.oceanDeepColor);
+    const oceanCol = new THREE.Color(
+      worldId === 'dustline_desert'
+        ? '#4D2B19'
+        : worldId === 'apex_alpine'
+          ? '#243648'
+          : worldId === 'neon_metropolis'
+            ? '#101829'
+            : worldId === 'wildshadow_forest'
+              ? '#10241A'
+              : params.oceanDeepColor,
+    );
     const sunDir = new THREE.Vector3(...params.sunDirection).normalize();
 
     const dir = new THREE.Vector3();
     const out = new THREE.Color();
 
     for (let y = 0; y < height; y++) {
-      // v = 0 at bottom (ocean), v = 1 at top (zenith)
+      // v = 0 at bottom (ground/ocean), v = 1 at top (zenith)
       const v = y / (height - 1);
       const theta = (1 - v) * Math.PI; // 0 = zenith, PI = nadir
       const sinTheta = Math.sin(theta);
@@ -100,19 +110,25 @@ export class EnvironmentReflections {
     return tex;
   }
 
-  getEnvironmentTexture(preset: WeatherPresetId): THREE.Texture {
-    const cached = this.envTargets.get(preset);
+  getEnvironmentTexture(preset: WeatherPresetId, worldId: WorldId = 'azure_coast'): THREE.Texture {
+    const key = `${worldId}:${preset}`;
+    const cached = this.envTargets.get(key);
     if (cached) return cached.texture;
 
-    const equiTex = this.buildEquirectangularTexture(preset);
+    const equiTex = this.buildEquirectangularTexture(preset, worldId);
     const rt = this.pmremGenerator.fromEquirectangular(equiTex);
     equiTex.dispose();
-    this.envTargets.set(preset, rt);
+    this.envTargets.set(key, rt);
     return rt.texture;
   }
 
-  applyToScene(scene: THREE.Scene, preset: WeatherPresetId, intensity: number): void {
-    scene.environment = this.getEnvironmentTexture(preset);
+  applyToScene(
+    scene: THREE.Scene,
+    preset: WeatherPresetId,
+    intensity: number,
+    worldId: WorldId = 'azure_coast',
+  ): void {
+    scene.environment = this.getEnvironmentTexture(preset, worldId);
     scene.environmentIntensity = intensity;
   }
 

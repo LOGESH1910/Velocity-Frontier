@@ -120,9 +120,10 @@ export class AIDriver {
     difficulty: AIDifficulty,
     racingLine: AIRacingLine,
     nearbyRacers: NearbyRacerObservation[],
+    surfaceHint?: { gripMultiplier: number; brakeMultiplier: number },
   ): DrivingInputState {
     if (!canDrive) {
-      this.lastInput = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+      this.lastInput = { throttle: 0, brake: 0, steer: 0, handbrake: true };
       return this.lastInput;
     }
 
@@ -136,16 +137,30 @@ export class AIDriver {
       this.stuckTimerSec = Math.max(0, this.stuckTimerSec - dt * 1.5);
     }
 
-    // Subtle human imperfection timer on Easy / Medium
+    // Subtle progressive human imperfection timer scaling from Easy up to Hard
     if (difficulty !== 'hard' && !this.finished) {
       if (this.mistakeTimerSec > 0) {
         this.mistakeTimerSec = Math.max(0, this.mistakeTimerSec - dt);
       } else {
         this.mistakeCooldownSec -= dt;
         if (this.mistakeCooldownSec <= 0) {
-          const interval = difficulty === 'easy' ? 7.5 : 13.0;
+          const interval =
+            difficulty === 'easy'
+              ? 7.5
+              : difficulty === 'easy_medium'
+                ? 10.0
+                : difficulty === 'medium'
+                  ? 13.0
+                  : 17.5;
           this.mistakeCooldownSec = interval + ((this.seedOffset * 3.1) % 5);
-          this.mistakeTimerSec = difficulty === 'easy' ? 1.1 : 0.65;
+          this.mistakeTimerSec =
+            difficulty === 'easy'
+              ? 1.1
+              : difficulty === 'easy_medium'
+                ? 0.85
+                : difficulty === 'medium'
+                  ? 0.65
+                  : 0.42;
         }
       }
     } else {
@@ -172,6 +187,7 @@ export class AIDriver {
       currentPreferredOffset: this.preferredLaneOffset,
       seedOffset: this.seedOffset,
       elapsedSec: this.elapsedSec,
+      surfaceHint,
     });
 
     this.state = out.state;

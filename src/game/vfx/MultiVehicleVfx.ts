@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { ParticleDensity, WeatherPresetId } from '../core/types';
+import { ParticleDensity, WeatherPresetId, WorldId } from '../core/types';
 import { getWeatherAtmosphereParams, WeatherAtmosphereParams } from '../rendering/GraphicsQualityManager';
+import { SURFACE_PROFILES } from '../physics/SurfacePhysicsManager';
 import { AIDriver } from '../ai/AIDriver';
 
 interface PooledSlot {
@@ -144,8 +145,8 @@ export class MultiVehicleVfx {
     this.densityScale = density === 'low' ? 0.35 : density === 'medium' ? 0.72 : 1.0;
   }
 
-  setWeather(weatherId: WeatherPresetId): void {
-    this.weatherParams = getWeatherAtmosphereParams(weatherId);
+  setWeather(weatherId: WeatherPresetId, worldId: WorldId = 'azure_coast'): void {
+    this.weatherParams = getWeatherAtmosphereParams(weatherId, worldId);
     this.sprayMat.color.set(this.weatherParams.waterSprayColor);
   }
 
@@ -237,7 +238,9 @@ export class MultiVehicleVfx {
         );
       }
 
-      if (wetness > 0.25 && rt.speedKmh > 65 && Math.random() < wetness * 0.55 * this.densityScale) {
+      const surfRate = SURFACE_PROFILES[rt.surfaceType ?? 'dry_asphalt']?.particleKickupRate ?? 0;
+      const sprayRate = Math.max(wetness, surfRate);
+      if (sprayRate > 0.25 && rt.speedKmh > 65 && Math.random() < sprayRate * 0.55 * this.densityScale) {
         this._carBack.set(0, 0, 1).applyQuaternion(drv.rig.root.quaternion).normalize();
         const wx = Math.random() < 0.5 ? -0.88 : 0.88;
         this._worldTip.set(wx, 0.16, 1.36)

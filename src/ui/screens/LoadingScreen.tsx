@@ -52,7 +52,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ loading }) => {
         </div>
 
         <div className="mt-4 flex items-center justify-between text-xs text-[#C8D1DE]/70">
-          <span>Azure Coast Overlook · VORTEX X Ready</span>
+          <span>Velocity Frontier World Tour · VORTEX X Ready</span>
           <span className="font-mono-nums">PBR Studio Renderer</span>
         </div>
       </div>

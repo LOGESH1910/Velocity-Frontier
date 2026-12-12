@@ -121,11 +121,19 @@ export interface VehicleSpec {
 
 export type WorldId =
   | 'azure_coast'
-  | 'neon_kirisame'
-  | 'solar_dunes'
-  | 'aurora_peak'
-  | 'verde_wild'
-  | 'obsidian_rift';
+  | 'dustline_desert'
+  | 'apex_alpine'
+  | 'neon_metropolis'
+  | 'wildshadow_forest';
+
+export type RoadSurfaceType =
+  | 'dry_asphalt'
+  | 'wet_asphalt'
+  | 'sand'
+  | 'gravel'
+  | 'snow'
+  | 'ice'
+  | 'mud';
 
 export type GameModeId =
   | 'career'
@@ -140,6 +148,10 @@ export interface TrackDefinition {
   name: string;
   lengthKm: number;
   difficulty: 'Beginner' | 'Intermediate' | 'Pro' | 'Apex';
+  surfaceType?: RoadSurfaceType;
+  shoulderSurface?: RoadSurfaceType;
+  defaultLaps?: number;
+  playable?: boolean;
 }
 
 export interface WorldDefinition {
@@ -150,6 +162,7 @@ export interface WorldDefinition {
   atmosphere: string;
   palette: [string, string, string];
   unlockedInPhase: number;
+  playable?: boolean;
   tracks: TrackDefinition[];
 }
 
@@ -161,7 +174,7 @@ export interface VehicleCustomization {
   underglowEnabled: boolean;
 }
 
-export type AIDifficulty = 'easy' | 'medium' | 'hard';
+export type AIDifficulty = 'easy' | 'easy_medium' | 'medium' | 'medium_hard' | 'hard';
 
 export type AIDriverBehaviorState =
   | 'Racing'
@@ -238,6 +251,8 @@ export interface PlayerProfile {
   bestTrackTimes?: Record<string, number>;
   totalWins?: number;
   totalPodiums?: number;
+  worldTrophies?: Partial<Record<WorldId, boolean>>;
+  championshipPoints?: number;
 }
 
 export interface LoadingProgress {
@@ -296,6 +311,7 @@ export interface VehicleRuntimeState {
   collisionImpulse: number;
   position: [number, number, number];
   headingRad: number;
+  surfaceType?: RoadSurfaceType;
 }
 
 export interface RaceTelemetry {

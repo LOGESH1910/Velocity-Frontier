@@ -14,6 +14,7 @@ export interface RacerProgressInput {
   minimapXY: [number, number];
   speedKmh: number;
   aiState?: RacerStanding['aiState'];
+  gridOrder?: number;
 }
 
 export interface CheckpointTarget {
@@ -30,10 +31,12 @@ interface InternalRacerRecord {
   vehicleId: VehicleId;
   vehicleName: string;
   paintColor: string;
+  gridOrder: number;
   currentLap: number;
   nextCheckpointIndex: number;
   lapProgress: number;
   totalProgress: number;
+  sortProgress: number;
   speedKmh: number;
   topSpeedKmh: number;
   finished: boolean;
@@ -88,10 +91,12 @@ export class RacePositionManager {
         vehicleId: r.vehicleId,
         vehicleName: r.vehicleName,
         paintColor: r.paintColor,
+        gridOrder: r.gridOrder ?? i,
         currentLap: 1,
         nextCheckpointIndex: 1,
         lapProgress: 0,
         totalProgress: 0,
+        sortProgress: -0.001 * (r.gridOrder ?? i),
         speedKmh: 0,
         topSpeedKmh: 0,
         finished: false,
@@ -155,6 +160,9 @@ export class RacePositionManager {
       rec.aiState = inp.aiState;
 
       if (!canAdvanceCheckpoints || rec.finished) {
+        if (!rec.finished && rec.currentLap === 1 && rec.nextCheckpointIndex === 1 && inp.splineT > 0.75) {
+          rec.sortProgress = inp.splineT - 1.0;
+        }
         continue;
       }
 
@@ -191,6 +199,7 @@ export class RacePositionManager {
               rec.finishTimeMs = Math.round(raceTimeMs);
               rec.lapProgress = 1;
               rec.totalProgress = this.totalLaps;
+              rec.sortProgress = this.totalLaps;
             } else {
               rec.currentLap = res.currentLap;
             }
@@ -205,18 +214,25 @@ export class RacePositionManager {
           inp.splineT,
         );
         rec.totalProgress = rec.currentLap - 1 + rec.lapProgress;
+        rec.sortProgress =
+          rec.currentLap === 1 && rec.nextCheckpointIndex === 1 && inp.splineT > 0.75
+            ? inp.splineT - 1.0
+            : rec.totalProgress;
       }
     }
 
-    // Sort finishers first by finishOrder, then active racers by totalProgress desc
+    // Sort finishers first by finishOrder, then active racers by sortProgress desc (grid order tiebreak)
     const sorted = Array.from(this.records.values()).sort((a, b) => {
       if (a.finished && b.finished) {
         return (a.finishOrder ?? 99) - (b.finishOrder ?? 99);
       }
       if (a.finished) return -1;
       if (b.finished) return 1;
-      if (Math.abs(b.totalProgress - a.totalProgress) > 1e-5) {
-        return b.totalProgress - a.totalProgress;
+      if (Math.abs(b.sortProgress - a.sortProgress) > 1e-5) {
+        return b.sortProgress - a.sortProgress;
+      }
+      if (a.gridOrder !== b.gridOrder) {
+        return a.gridOrder - b.gridOrder;
       }
       return b.speedKmh - a.speedKmh;
     });
@@ -235,7 +251,7 @@ export class RacePositionManager {
         if (r.finished && leader.finished && r.finishTimeMs !== null && leader.finishTimeMs !== null) {
           gapMs = Math.max(0, r.finishTimeMs - leader.finishTimeMs);
         } else {
-          const progressDiff = Math.max(0, leader.totalProgress - r.totalProgress);
+          const progressDiff = Math.max(0, leader.sortProgress - r.sortProgress);
           const distDiffM = progressDiff * this.totalLengthM;
           const avgSpeed = Math.max(22, ((r.speedKmh + leader.speedKmh) * 0.5) / 3.6 || refSpeedMps);
           gapMs = Math.round((distDiffM / avgSpeed) * 1000);

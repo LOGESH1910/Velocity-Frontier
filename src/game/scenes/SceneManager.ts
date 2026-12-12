@@ -109,6 +109,10 @@ export class SceneManager {
 
     this.rebuildComposer();
     this.resize();
+    this.lastTimestamp = performance.now();
+    if (!this.contextLost && this.activeScene && this.activeCamera) {
+      this.postProcessing.render(this.activeScene, this.activeCamera);
+    }
   }
 
   private rebuildComposer(): void {
@@ -186,7 +190,11 @@ export class SceneManager {
             return;
           }
           const status = gl.clientWaitSync(sync, 0, 0);
-          if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
+          if (
+            status === gl.ALREADY_SIGNALED ||
+            status === gl.CONDITION_SATISFIED ||
+            status === gl.WAIT_FAILED
+          ) {
             gl.deleteSync(sync);
             this.timeoutId = window.setTimeout(() => {
               if (!this.disposed) this.rafId = window.requestAnimationFrame(next);
