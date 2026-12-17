@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  --vf-obsidian: #080b10;
+  --vf-graphite: #121721;
+  --vf-pearl: #f4f6fa;
+  --vf-cyan: #00e5ff;
+  --vf-turquoise: #0fb8b3;
+  --vf-gold: #f5b942;
+  --vf-orange: #ff6a2b;
+  --vf-violet: #9d4edd;
+  --vf-emerald: #10b981;
+  --vf-silver: #c8d1de;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--vf-obsidian);
+    color: var(--vf-pearl);
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+}
+
+.font-display {
+  font-family: "Oxanium", sans-serif;
+}
+
+.font-mono-nums {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes vfRouteFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+
+.vf-route-flow {
+  animation: vfRouteFlow 2.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-route-flow {
+    animation: none;
+  }
+}
+
+/* Custom sleek scrollbar for drawers */
+.vf-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.vf-scroll::-webkit-scrollbar-track {
+  background: rgba(18, 23, 33, 0.4);
+}
+
+.vf-scroll::-webkit-scrollbar-thumb {
+  background: rgba(200, 209, 222, 0.25);
+  border-radius: 3px;
+}
+
+.vf-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 229, 255, 0.5);
+}
